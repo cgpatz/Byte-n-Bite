@@ -3,8 +3,8 @@ extends Node
 ##  1. every restaurant level: Jane can reach every station
 ##  2. every dish on the menu is cooked, plated, assembled and served at its level
 ##  3. sales give coins + EXP; manager levels give rewards
-##  4. staff join: Jane at start, John (Restaurant Lv 3), Lee (Manager Lv 5),
-##     Rose (Restaurant Lv 5), Gab (Manager Lv 10) = 5 staff + the manager
+##  4. staff join, one per restaurant level: Jane at start, John (Lv 2),
+##     Lee (Lv 3), Rose (Lv 4), Gab (Lv 5) = 5 staff + the manager
 ##  5. save + load keeps names, levels and coins
 
 const GAME := preload("res://scenes/game/Game.tscn")
@@ -12,6 +12,7 @@ const CodeSets := preload("res://data/help/code_sets.gd")
 const LG_GOALS := preload("res://systems/goals/level_goals.gd")
 const Kitchen := preload("res://systems/kitchen/kitchen_rules.gd")
 const Progression := preload("res://data/progression/progression.gd")
+const Market := preload("res://systems/market/market_rules.gd")
 
 var _failed := 0
 var game
@@ -111,9 +112,13 @@ func _ready() -> void:
 	GameState.set_player_level(1)
 	await get_tree().process_frame
 	_report(game._staff_list().size() == 1, "Start: 1 staff (Jane)")
+	GameState.restaurant_level = 2
+	await get_tree().process_frame
+	_report(_names() == ["Jane", "John"], "Restaurant Lv 2 adds John: %s" % [_names()])
 	GameState.restaurant_level = 3
 	await get_tree().process_frame
-	_report(_names() == ["Jane", "John"], "Restaurant Lv 3 adds John: %s" % [_names()])
+	_report(_names() == ["Jane", "John", "Lee"], "Restaurant Lv 3 adds Lee: %s" % [_names()])
+	_report(is_equal_approx(game.customer_interval(), 27.0), "Restaurant Lv 3 with 3 staff: a customer every %.1f s" % game.customer_interval())
 	var coins := GameState.money
 	var ups: Array = []
 	GameState.player_leveled_up.connect(func(l, _r): ups.append(l))
@@ -122,14 +127,16 @@ func _ready() -> void:
 	_report(GameState.player_level == 4 and ups == [2, 3, 4], "500 EXP: Manager Lv 1 -> 4 (level-ups %s)" % [ups])
 	var want_up: int = Progression.LEVEL_COINS[2] + Progression.LEVEL_COINS[3] + Progression.LEVEL_COINS[4]
 	_report(GameState.money == coins + want_up, "Level-up coins +%d (got +%d)" % [want_up, GameState.money - coins])
-	_report(not "Lee" in _names(), "Manager Lv 4: no new staff yet: %s" % [_names()])
+	_report(Market.price("PATTY") == 13 and GameState.staff_upgrade_block("Jane") == "", "Manager Lv 4: Market 5%% off (PATTY 14 -> %d), staff can train to Lv 4" % Market.price("PATTY"))
+	var free0: int = GameState.free_staff_upgrades
 	GameState.add_exp(340)
 	await get_tree().process_frame
-	_report("Lee" in _names(), "Manager Lv 5 adds Lee: %s" % [_names()])
+	_report(GameState.player_level == 5 and GameState.free_staff_upgrades == free0 + 1, "Manager Lv 5: 1 free staff upgrade (%d)" % GameState.free_staff_upgrades)
+	GameState.free_staff_upgrades = free0
 	GameState.restaurant_level = 5
 	GameState.set_player_level(10)
 	await get_tree().process_frame
-	_report(_names() == ["Jane", "John", "Lee", "Rose", "Gab"], "Restaurant Lv 5 + Manager Lv 10: all 5 staff %s" % [_names()])
+	_report(_names() == ["Jane", "John", "Lee", "Rose", "Gab"], "Restaurant Lv 5: all 5 staff %s" % [_names()])
 	GameState.add_quest_exp("hard")
 	_report(GameState.player_exp == 0, "No EXP past max level")
 	GameState.restaurant_level = 1
@@ -483,6 +490,12 @@ func _ready() -> void:
 	csw.close()
 	# Staff upgrades: expensive, need coins, speed up, Lv 10 needs a specialization.
 	var jn = game.get_node("Characters/Staff/Jane")
+	GameState.free_staff_upgrades = 0
+	GameState.set_player_level(1)
+	GameState.money = 20000
+	var capped: bool = not GameState.upgrade_staff("Jane") and GameState.staff_upgrade_block("Jane").contains("Manager Lv 2")
+	_report(capped, "Manager Lv 1: staff can't train past Lv 1 (%s)" % GameState.staff_upgrade_block("Jane"))
+	GameState.set_player_level(10)
 	GameState.money = 100
 	var too_poor: bool = not GameState.upgrade_staff("Jane")
 	GameState.money = 20000

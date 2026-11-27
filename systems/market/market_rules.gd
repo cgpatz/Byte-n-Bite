@@ -53,8 +53,15 @@ const DELIVERY_MAX := 90.0
 const START_INVENTORY := {"RICE": 10, "EGG": 10, "HOTDOG": 5}
 
 
+## Manager-level discount in percent (set by GameState; see Progression.MARKET_DISCOUNT).
+static var discount_pct := 0
+
+
 static func price(ing: String) -> int:
-	return int(PRICES.get(ing, 5))
+	var base := int(PRICES.get(ing, 5))
+	if discount_pct <= 0:
+		return base
+	return maxi(1, roundi(base * (100 - discount_pct) / 100.0))
 
 
 static func stall_of(ing: String) -> String:

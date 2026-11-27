@@ -59,8 +59,18 @@ const BACKGROUND := Color(0.16, 0.12, 0.1)
 ## Screen margin (px) kept around small restaurants.
 const AUTOSAVE_SECONDS := 60.0
 const CustomerScript := preload("res://scenes/characters/customer/customer.gd")
-## Seconds between new customers, per restaurant level (a little random).
-const CUSTOMER_INTERVAL := [22.0, 26.0, 10.0, 9.0, 8.0]
+## Seconds between new customers = CUSTOMER_SECONDS_PER_STAFF / staff on the
+## team, per restaurant level (a little random). Balance pass (Nov 24): one
+## Lv 1 staff member serves about 1.3 plates/min at Level 3, 1.1 at Level 4 and
+## 0.85 at Level 5 (bigger dishes), so this keeps the kitchen about 85% busy;
+## with the usual team (1, 2, 3, 4, 5 staff) a customer comes every
+## 22 / 32 / 27 / 25 / 25 s. Staff upgrades then give slack (fewer walk-outs).
+const CUSTOMER_SECONDS_PER_STAFF := [22.0, 64.0, 81.0, 100.0, 125.0]
+
+
+func customer_interval() -> float:
+	var lv := clampi(GameState.restaurant_level, 1, 5)
+	return CUSTOMER_SECONDS_PER_STAFF[lv - 1] / maxf(1.0, float(_staff_list().size()))
 ## How long customers wait (seconds) before leaving, per restaurant level.
 ## Beginners get more time.
 const CUSTOMER_PATIENCE := [150.0, 120.0, 90.0, 90.0, 90.0]
@@ -295,6 +305,16 @@ func _show_new_lesson(force := false) -> void:
 		return
 	while _modal_open():
 		await get_tree().create_timer(0.3).timeout
+	# One thing at a time: right after Chef Miso's tour the next step is serving
+	# customers, so the lesson notice waits for the first dish served (or 2 min).
+	if guide and guide.get("_ran_tour_this_session"):
+		var served0: int = GameState.total_dishes_served()
+		var waited := 0.0
+		while is_inside_tree() and GameState.total_dishes_served() == served0 and waited < 120.0:
+			await get_tree().create_timer(0.5).timeout
+			waited += 0.5
+		if not is_inside_tree() or GameState.restaurant_level != lv:
+			return
 	# Don't pop the Lessons window over the restaurant (customers are arriving):
 	# a notice says the lesson is ready; T or the Lessons button opens it.
 	if not GameState.tutorials_seen.has(lv):
@@ -1381,6 +1401,12 @@ func _process(delta: float) -> void:
 	_check_teleport_pad()
 	_check_miso_quest(delta)
 	_update_station_tags()
+	# The "Patio seating" sign sits where Chef Miso's box is: hide it during the tour.
+	var psign := restaurant.get_node_or_null("Art/PatioSign") as Control
+	if psign:
+		var want_sign: bool = GameState.restaurant_level <= int(_street().get("patio_until", 0)) and not (guide and guide.is_running())
+		if psign.visible != want_sign:
+			psign.visible = want_sign
 	# No staff upgrades mid-tutorial (the button returns after it).
 	if programming_panel._upgrade:
 		programming_panel._upgrade.visible = not (guide and guide.is_touring())
@@ -1393,8 +1419,7 @@ func _process(delta: float) -> void:
 		_spawn_timer -= delta
 		if _spawn_timer <= 0.0:
 			spawn_customer()
-			var base: float = CUSTOMER_INTERVAL[clampi(GameState.restaurant_level, 1, 5) - 1]
-			_spawn_timer = base * randf_range(0.8, 1.25)
+			_spawn_timer = customer_interval() * randf_range(0.8, 1.25)
 
 
 # --- Panels ------------------------------------------------------------------------
@@ -1504,8 +1529,14 @@ func offer_staff_upgrade(staff_name: String) -> void:
 	if lv >= Progression.MAX_STAFF_LEVEL:
 		hud.show_toast("%s is already max level (Lv %d %s)." % [staff_name, lv, spec])
 		return
-	var cost: int = gs.staff_upgrade_cost(staff_name)
+	var block: String = gs.staff_upgrade_block(staff_name)
+	if block != "":
+		hud.show_toast(block)
+		return
+	var cost: int = 0 if gs.free_staff_upgrades > 0 else gs.staff_upgrade_cost(staff_name)
 	var now := "Now (Lv %d): %s" % [lv, Progression.staff_perks_text(lv, spec)]
+	if cost == 0:
+		now = "FREE upgrade (Manager level reward, %d left).\n%s" % [gs.free_staff_upgrades, now]
 	if lv + 1 >= Progression.MAX_STAFF_LEVEL:
 		var lines: Array = []
 		for sp in Progression.STAFF_SPECIALIZATIONS:

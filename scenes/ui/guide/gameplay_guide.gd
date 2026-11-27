@@ -222,7 +222,13 @@ func _load_broken(code: String) -> void:
 			return
 
 
+## True once a tour ran in this session (the lesson notice then waits for the
+## first dish served, so the player gets one next step at a time).
+var _ran_tour_this_session := false
+
+
 func _end() -> void:
+	_ran_tour_this_session = true
 	_show_example("")
 	_set_hud_tour(false)
 	if not GameState.guides_done.has(_level):
@@ -781,7 +787,7 @@ func _walkthrough_steps(level: int) -> Array:
 			]
 		2:
 			return [
-				{"say": "Welcome to the [b]Small Diner[/b]! From now on customers choose from the [b]whole menu[/b], so there's no more Today's Special."},
+				{"say": "Welcome to the [b]Small Diner[/b]! [b]John[/b] joins your kitchen, so two staff can cook at once (give him a program too). Customers now choose from the [b]whole menu[/b], so there's no more Today's Special."},
 				{"say": "New customers show a [b]?[/b] bubble. Someone has to ask first: [b]take_order()[/b] walks over and returns the dish they want. Then use [b]if / else[/b] to cook the right one."},
 				{"say": "Food can [b]burn[/b] now: [b]is_burnt()[/b] tells you, and [b]trash()[/b] throws it away. New dishes are in the [b]Recipe Book[/b] ([b]R[/b])."},
 				{"do": "Press [b]T[/b] for Lesson 2: Making Decisions.", "say": "Press [b]T[/b] for your next lesson.", "until": "lessons", "point": "hud:tutorial"},

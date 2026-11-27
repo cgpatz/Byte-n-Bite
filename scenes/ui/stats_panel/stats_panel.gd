@@ -246,10 +246,12 @@ func _add_staff_row(i: int, entry: Dictionary) -> void:
 	Art.label(row, "Lv %d%s" % [lv, (" " + spec) if spec != "" else ""], Vector2(690, 12), 24,
 		Art.RED_HEAD if lv >= Progression.MAX_STAFF_LEVEL else Art.INK, true, 160, HORIZONTAL_ALIGNMENT_CENTER)
 	var cost: int = GameState.staff_upgrade_cost(n)
-	var b := Art.button(row, "%d" % cost if cost > 0 else "Max", Rect2(862, 4, 150, 48), cost > 0 and GameState.money >= cost, 24)
+	var block: String = GameState.staff_upgrade_block(n)
+	var label := "Max" if cost <= 0 else ("Mgr Lv %d" % (lv + 1) if block != "" else ("FREE" if GameState.free_staff_upgrades > 0 else "%d" % cost))
+	var b := Art.button(row, label, Rect2(862, 4, 150, 48), cost > 0 and block == "" and GameState.can_upgrade_staff(n), 24)
 	b.focus_mode = Control.FOCUS_NONE
-	b.disabled = cost <= 0
-	b.tooltip_text = "Upgrade %s to Lv %d for %d coins" % [n, lv + 1, cost] if cost > 0 else "Max level"
+	b.disabled = cost <= 0 or block != ""
+	b.tooltip_text = block if block != "" else ("Upgrade %s to Lv %d for %d coins" % [n, lv + 1, cost] if cost > 0 else "Max level")
 	b.pressed.connect(func(): staff_upgrade_requested.emit(n))
 
 

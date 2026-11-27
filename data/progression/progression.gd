@@ -19,17 +19,40 @@ const QUEST_EXP := {"easy": 40, "normal": 80, "hard": 150}
 ## the main income; see the Economy notes in docs).
 const LEVEL_COINS := {2: 20, 3: 30, 4: 40, 5: 60, 6: 80, 7: 100, 8: 120, 9: 150, 10: 200}
 
+## The manager level is how SKILLED you are (EXP from serving and quests); the
+## restaurant level is how BIG the restaurant is. So the manager level:
+## - caps staff training: a staff member can't go above your manager level;
+## - gives a free staff upgrade at these levels;
+## - gives a Market discount (percent off every ingredient) from these levels.
+const FREE_STAFF_UPGRADE_AT := [5, 10]
+const MARKET_DISCOUNT := {4: 5, 8: 10}
+
+
+## Highest staff level the manager can train staff to.
+static func staff_level_cap(player_level: int) -> int:
+	return clampi(player_level, 1, MAX_STAFF_LEVEL)
+
+
+## Market discount (percent) at this manager level.
+static func market_discount(player_level: int) -> int:
+	var d := 0
+	for lv in MARKET_DISCOUNT:
+		if player_level >= int(lv):
+			d = maxi(d, int(MARKET_DISCOUNT[lv]))
+	return d
+
 ## Staff members in join order. 6 characters in total: the manager (named by
-## the player) + these 5 staff:
-##   Jane from the start, John at Restaurant Lv 3, Lee at Manager Lv 5,
-##   Rose at Restaurant Lv 5, Gab at Manager Lv 10.
+## the player) + these 5 staff. One new staff member per restaurant level
+## (balance pass, Nov 24): Jane from the start, John at Restaurant Lv 2, Lee at
+## Lv 3, Rose at Lv 4, Gab at Lv 5. Customers arrive faster the more staff you
+## have (see Game.CUSTOMER_SECONDS_PER_STAFF).
 ## "by": "start" | "restaurant" | "player", "level": level that unlocks them.
 const STAFF := [
 	{"name": "Jane", "by": "start", "level": 1, "color": Color(0.45, 0.75, 0.95)},
-	{"name": "John", "by": "restaurant", "level": 3, "color": Color(0.95, 0.6, 0.35)},
-	{"name": "Lee", "by": "player", "level": 5, "color": Color(0.6, 0.85, 0.45)},
-	{"name": "Rose", "by": "restaurant", "level": 5, "color": Color(0.85, 0.5, 0.85)},
-	{"name": "Gab", "by": "player", "level": 10, "color": Color(0.95, 0.85, 0.35)},
+	{"name": "John", "by": "restaurant", "level": 2, "color": Color(0.95, 0.6, 0.35)},
+	{"name": "Lee", "by": "restaurant", "level": 3, "color": Color(0.6, 0.85, 0.45)},
+	{"name": "Rose", "by": "restaurant", "level": 4, "color": Color(0.85, 0.5, 0.85)},
+	{"name": "Gab", "by": "restaurant", "level": 5, "color": Color(0.95, 0.85, 0.35)},
 ]
 
 ## Staff levels: each staff member is upgraded separately with coins (expensive
@@ -128,6 +151,11 @@ static func reward_lines(level: int) -> Array:
 	var lines: Array = []
 	if LEVEL_COINS.has(level):
 		lines.append("+%d coins" % LEVEL_COINS[level])
+	lines.append("Staff can now train up to Lv %d" % staff_level_cap(level))
+	if level in FREE_STAFF_UPGRADE_AT:
+		lines.append("1 free staff upgrade")
+	if MARKET_DISCOUNT.has(level):
+		lines.append("Market: %d%% off all ingredients" % MARKET_DISCOUNT[level])
 	for s in STAFF:
 		if s.by == "player" and s.level == level:
 			lines.append("%s joins your staff" % s.name)

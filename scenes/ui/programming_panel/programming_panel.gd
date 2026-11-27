@@ -120,6 +120,7 @@ func _build_upgrade_button() -> void:
 	title.clip_text = true
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	GameState.staff_upgraded.connect(func(_n, _l, _s): _update_title())
+	GameState.player_exp_changed.connect(func(_l, _e, _n): _update_title())
 
 
 func _update_title() -> void:
@@ -131,8 +132,17 @@ func _update_title() -> void:
 	_update_face()
 	title.tooltip_text = "%s's program" % staff.staff_name
 	var cost: int = GameState.staff_upgrade_cost(staff.staff_name)
-	_upgrade.text = "Upgrade %d" % cost if cost > 0 else "Max Lv"
-	_upgrade.disabled = cost <= 0
+	var block: String = GameState.staff_upgrade_block(staff.staff_name)
+	if cost <= 0:
+		_upgrade.text = "Max Lv"
+	elif block != "":
+		_upgrade.text = "Needs Mgr Lv %d" % (GameState.staff_level(staff.staff_name) + 1)
+	elif GameState.free_staff_upgrades > 0:
+		_upgrade.text = "Upgrade FREE"
+	else:
+		_upgrade.text = "Upgrade %d" % cost
+	_upgrade.disabled = cost <= 0 or block != ""
+	_upgrade.tooltip_text = block if block != "" else "Level up this staff member: faster walking and work, more coins per dish."
 
 
 func _setup_editor() -> void:

@@ -198,6 +198,7 @@ func reset() -> void:
 	deliveries = []
 	crates = []
 	cafe_step = 0
+	free_staff_upgrades = 0
 	clean_plates = START_CLEAN_PLATES
 	dirty_plates = START_DIRTY_PLATES
 	table_chairs = NEW_GAME_SEATING.duplicate()
@@ -208,6 +209,7 @@ func reset() -> void:
 	seating_changed.emit()
 	cafe_changed.emit(cafe_step)
 	player_exp_changed.emit(player_level, player_exp, exp_needed())
+	_apply_manager_perks()
 
 
 # --- Saving (local save slots, SaveManager) ----------------------------------
@@ -225,7 +227,7 @@ func to_save() -> Dictionary:
 		"inventory": inventory, "market_stock": market_stock, "market_restock_left": market_restock_left,
 		"deliveries": deliveries, "crates": crates,
 		"cafe_step": cafe_step, "customers_lost": customers_lost,
-		"clean_plates": clean_plates, "dirty_plates": dirty_plates,
+		"clean_plates": clean_plates, "dirty_plates": dirty_plates, "free_staff_upgrades": free_staff_upgrades,
 		"tutorials_seen": tutorials_seen, "lesson_stars": lesson_stars, "lesson_pages_done": lesson_pages_done, "guides_done": guides_done, "quest_progress": quest_progress, "short_tour": short_tour, "challenges_done": challenges_done, "level_sales": level_sales, "goals_reached": goals_reached, "todays_special": todays_special,
 	}
 
@@ -297,6 +299,7 @@ func from_save(d: Dictionary) -> void:
 		if str(specs[k]) in Progression.STAFF_SPECIALIZATIONS:
 			staff_specs[str(k)] = str(specs[k])
 	cafe_step = clampi(int(d.get("cafe_step", 0)), 0, Kitchen.CAFE_STEPS)
+	free_staff_upgrades = maxi(0, int(d.get("free_staff_upgrades", 0)))
 	clean_plates = maxi(0, int(d.get("clean_plates", START_CLEAN_PLATES)))
 	dirty_plates = maxi(0, int(d.get("dirty_plates", START_DIRTY_PLATES)))
 	plates_changed.emit()
@@ -305,6 +308,7 @@ func from_save(d: Dictionary) -> void:
 	seating_changed.emit()
 	cafe_changed.emit(cafe_step)
 	player_exp_changed.emit(player_level, player_exp, exp_needed())
+	_apply_manager_perks()
 
 
 ## Saves to the current slot (does nothing in Admin Runs or without a slot).
@@ -357,11 +361,14 @@ func add_exp(amount: int, _source := "") -> void:
 		player_exp -= exp_needed()
 		player_level += 1
 		money += Progression.LEVEL_COINS.get(player_level, 0)
+		if player_level in Progression.FREE_STAFF_UPGRADE_AT:
+			free_staff_upgrades += 1
 		player_leveled_up.emit(player_level, Progression.reward_lines(player_level))
 	if player_level >= Progression.MAX_PLAYER_LEVEL:
 		player_exp = 0
 	player_exp_changed.emit(player_level, player_exp, exp_needed())
 	_check_roster()
+	_apply_manager_perks()
 
 
 ## EXP for serving a dish worth `price` coins.
@@ -384,6 +391,16 @@ func set_player_level(level: int) -> void:
 	player_exp = 0
 	player_exp_changed.emit(player_level, player_exp, exp_needed())
 	_check_roster()
+	_apply_manager_perks()
+
+
+## Free staff upgrades earned at Manager Lv 5 and 10 (saved).
+var free_staff_upgrades := 0
+
+
+## Manager-level perks that live outside GameState (the Market discount).
+func _apply_manager_perks() -> void:
+	Market.discount_pct = Progression.market_discount(player_level)
 
 
 # --- Staff roster -----------------------------------------------------------------
@@ -408,7 +425,18 @@ func staff_upgrade_cost(staff_name: String) -> int:
 
 func can_upgrade_staff(staff_name: String) -> bool:
 	var cost := staff_upgrade_cost(staff_name)
-	return cost > 0 and money >= cost
+	return cost > 0 and staff_upgrade_block(staff_name) == "" and (money >= cost or free_staff_upgrades > 0)
+
+
+## Why this staff member can't be trained further right now ("" = they can,
+## coins aside): the manager level caps staff levels.
+func staff_upgrade_block(staff_name: String) -> String:
+	var lv := staff_level(staff_name)
+	if lv >= Progression.MAX_STAFF_LEVEL:
+		return "%s is already max level." % staff_name
+	if lv >= Progression.staff_level_cap(player_level):
+		return "Reach Manager Lv %d to train %s to Lv %d (earn EXP by serving dishes and finishing quests)." % [lv + 1, staff_name, lv + 1]
+	return ""
 
 
 ## Pays and levels up a staff member. Reaching Lv 10 needs a role
@@ -419,7 +447,10 @@ func upgrade_staff(staff_name: String, spec := "") -> bool:
 	var next := staff_level(staff_name) + 1
 	if next >= Progression.MAX_STAFF_LEVEL and not spec in Progression.STAFF_SPECIALIZATIONS:
 		return false
-	money -= staff_upgrade_cost(staff_name)
+	if free_staff_upgrades > 0:
+		free_staff_upgrades -= 1  # a Manager Lv 5 / 10 reward: no coins needed
+	else:
+		money -= staff_upgrade_cost(staff_name)
 	staff_levels[staff_name] = next
 	if next >= Progression.MAX_STAFF_LEVEL:
 		staff_specs[staff_name] = spec
