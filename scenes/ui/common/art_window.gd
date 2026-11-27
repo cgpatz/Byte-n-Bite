@@ -14,8 +14,11 @@ signal closed
 const Art := preload("res://scenes/ui/common/ui_art.gd")
 const DESIGN := Vector2(1920, 1080)
 const GRIP := 34.0
-const MIN_SCALE := 0.3
-const DEFAULT_SCALE := 0.54
+## Smallest / first-open sizes. The page is drawn at 1920×1080, so at 0.54 a
+## 26 px label was only 14 px on screen; 0.66 keeps body text ≥ 16 px
+## (readability), and the window can't be shrunk below 0.45.
+const MIN_SCALE := 0.45
+const DEFAULT_SCALE := 0.66
 ## First-open size; reading windows (Lessons) start bigger so text is readable.
 var default_scale := DEFAULT_SCALE
 
@@ -178,6 +181,7 @@ func _draw_grip() -> void:
 ## Adds the standard "Close" plank button.
 func add_close_button(pos: Vector2) -> void:
 	close_button = Art.button(frame, "Close", Rect2(pos, Vector2(160, 68)), false, 28)
+	close_button.tooltip_text = "Close (Esc)"
 
 
 ## Paper title card with two pins (Library and Stats).

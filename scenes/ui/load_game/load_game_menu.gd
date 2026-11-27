@@ -50,8 +50,9 @@ func _make_slot_row(slot: int, meta: Dictionary) -> PanelContainer:
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	info.add_theme_font_size_override("font_size", 26)
 	if meta.is_empty():
-		info.text = "Slot %d  —  Empty" % (slot + 1)
-		info.modulate = Color(1, 1, 1, 0.6)
+		# Empty slot: say what to do instead of showing two dead buttons.
+		info.text = "Slot %d  —  Empty  (start one with New Game)" % (slot + 1)
+		info.modulate = Color(1, 1, 1, 0.85)  # muted but still 4.5:1 on the plank
 	else:
 		var saved := Time.get_datetime_string_from_unix_time(int(meta.get("saved_at", 0)), true)
 		var title := str(meta.get("game_name", ""))
@@ -75,6 +76,7 @@ func _make_slot_row(slot: int, meta: Dictionary) -> PanelContainer:
 	load_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	load_btn.add_theme_font_size_override("font_size", 26)
 	load_btn.disabled = meta.is_empty()
+	load_btn.visible = not meta.is_empty()
 	load_btn.pressed.connect(_on_load_pressed.bind(slot))
 	hbox.add_child(load_btn)
 
@@ -85,6 +87,11 @@ func _make_slot_row(slot: int, meta: Dictionary) -> PanelContainer:
 	delete_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	delete_btn.add_theme_font_size_override("font_size", 26)
 	delete_btn.disabled = meta.is_empty()
+	delete_btn.visible = not meta.is_empty()
+	# Destructive action in red (UI: contrast marks critical actions).
+	delete_btn.add_theme_color_override("font_color", Color(1, 0.62, 0.55))
+	delete_btn.add_theme_color_override("font_hover_color", Color(1, 0.72, 0.66))
+	delete_btn.tooltip_text = "Delete this save (asks once more)"
 	delete_btn.pressed.connect(_on_delete_pressed.bind(slot, delete_btn))
 	hbox.add_child(delete_btn)
 
@@ -99,6 +106,9 @@ func _on_load_pressed(slot: int) -> void:
 func _on_delete_pressed(slot: int, button: Button) -> void:
 	if button.text != "Sure?":
 		button.text = "Sure?"
+		button.tooltip_text = "Press again to delete this save for good"
+		message_label.text = "Delete slot %d? Press \"Sure?\" to confirm, or Back to keep it." % (slot + 1)
+		message_label.visible = true
 		return
 	SaveManager.delete_slot(slot)
 	message = ""

@@ -287,8 +287,15 @@ func _level() -> int:
 
 
 ## Called once per statement: highlights the line, counts steps, yields a frame now and then.
+## Tutorial slow motion: seconds to wait on each line so beginners can follow
+## the highlighted line (set by the staff member from Game.tutorial_line_delay()).
+var line_delay := 0.0
+
+
 func _step(line: int) -> void:
 	line_changed.emit(line)
+	if line_delay > 0.0 and host and not paused:
+		await host.get_tree().create_timer(line_delay, false).timeout
 	if paused and not stopped and host:
 		if step_budget > 0:
 			step_budget -= 1   # Step: run this one line, pause at the next

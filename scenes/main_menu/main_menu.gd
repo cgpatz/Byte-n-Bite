@@ -183,8 +183,9 @@ func _on_new_game_pressed() -> void:
 	_open_overlay(dialog)
 
 
-func _start_new_game(game_name: String, manager_name: String, new_to_c: bool, slot: int) -> void:
+func _start_new_game(game_name: String, manager_name: String, new_to_c: bool, look: String, slot: int) -> void:
 	GameState.reset()
+	GameState.manager_look = look
 	GameState.admin_mode = false
 	GameState.short_tour = not new_to_c
 	GameState.game_name = game_name

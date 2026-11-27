@@ -5,6 +5,7 @@ extends RefCounted
 ## pixels, whole-number scale) and used as a 9-slice StyleBoxTexture.
 
 const DIR := "res://assets/design/l1_v2/hud/"
+const Art := preload("res://scenes/ui/common/ui_art.gd")
 const K := 4  # art px -> screen px
 
 const INK := Color("3a2a1e")
@@ -71,11 +72,15 @@ static func style_button(b: Button, gold := false, font_size := 20) -> Button:
 	b.add_theme_stylebox_override("hover", box(base + "hover", Vector4(6, 4, 7, 5), pad))
 	b.add_theme_stylebox_override("pressed", box(base + "pressed", Vector4(6, 4, 7, 5), pad))
 	b.add_theme_stylebox_override("hover_pressed", box(base + "pressed", Vector4(6, 4, 7, 5), pad))
-	b.add_theme_stylebox_override("disabled", box(base + "normal", Vector4(6, 4, 7, 5), pad))
-	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	# Disabled looks faded, not like a live button (UX: error prevention).
+	var off := box(base + "normal", Vector4(6, 4, 7, 5), pad)
+	if off is StyleBoxTexture:
+		off.modulate_color = Color(0.82, 0.8, 0.78, 0.55)
+	b.add_theme_stylebox_override("disabled", off)
+	b.add_theme_stylebox_override("focus", Art.focus_ring())
 	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
 		b.add_theme_color_override(c, INK)
-	b.add_theme_color_override("font_disabled_color", INK_SOFT)
+	b.add_theme_color_override("font_disabled_color", Color(INK_SOFT, 0.6))
 	b.add_theme_constant_override("outline_size", 0)
 	b.add_theme_font_size_override("font_size", font_size)
 	b.focus_mode = Control.FOCUS_NONE
@@ -95,7 +100,7 @@ static func icon_button(icon: String, gold := false) -> Button:
 	var pad := Vector4(8, 8, 12, 12)
 	for st in [["normal", "normal"], ["hover", "hover"], ["pressed", "pressed"], ["hover_pressed", "pressed"], ["disabled", "normal"]]:
 		b.add_theme_stylebox_override(st[0], box(base + st[1], Vector4(7, 7, 8, 8), pad))
-	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	b.add_theme_stylebox_override("focus", Art.focus_ring())
 	b.custom_minimum_size = Vector2(84, 80)
 	b.focus_mode = Control.FOCUS_NONE
 	b.icon = tex("icon_%s_12" % icon)

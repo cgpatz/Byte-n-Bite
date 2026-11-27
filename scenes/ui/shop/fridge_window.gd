@@ -146,13 +146,15 @@ func _slot(ing: String, row: int, col: int) -> void:
 	var why := Kitchen.available(ing, GameState.restaurant_level, GameState.cafe_step)
 	var dark := Color(0.16, 0.22, 0.27)
 	if why != "":
-		Art.image(_slots, "recipe_book/lock.png", Vector2(x0 + w / 2.0 - 20, shelf - 70), Vector2(40, 40)).modulate = Color(1, 1, 1, 0.7)
+		Art.image(_slots, "recipe_book/lock.png", Vector2(x0 + w / 2.0 - 18, shelf - 86), Vector2(36, 36)).modulate = Color(1, 1, 1, 0.7)
 		var need: int = Kitchen.INGREDIENTS.get(ing, 1)
-		var tag := "Lv %d" % need if need > GameState.restaurant_level else "Café"
-		Art.label(_slots, tag, Vector2(x0, shelf - 26), 17, Color(0.3, 0.38, 0.44), true, w, HORIZONTAL_ALIGNMENT_CENTER)
+		# Same wording as the Stats window and Market ("Restaurant Lv 3"), and
+		# dark enough to read on the blue shelf (WCAG AA 4.5:1).
+		var tag := "Restaurant\nLv %d" % need if need > GameState.restaurant_level else "Café"
+		Art.label(_slots, tag, Vector2(x0, shelf - 46), 15, Color("2c3d48"), true, w, HORIZONTAL_ALIGNMENT_CENTER)
 		return
 	var n := GameState.stock_of(ing)
-	Art.label(_slots, Market.title(ing), Vector2(x0, top + 8), 17 if ing.length() <= 9 else 14, dark, true, w, HORIZONTAL_ALIGNMENT_CENTER)
+	Art.label(_slots, Market.title(ing), Vector2(x0, top + 8), 17 if ing.length() <= 9 else 15, dark, true, w, HORIZONTAL_ALIGNMENT_CENTER)
 	var icon := TextureRect.new()
 	icon.texture = PixelArt.food_icon(ing, false, false)
 	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST

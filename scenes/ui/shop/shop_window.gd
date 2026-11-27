@@ -277,8 +277,11 @@ func _step_button(r: Rect2, delta: int, ing: String) -> Button:
 	b.tooltip_text = ("Add one %s" if delta > 0 else "Take away one %s") % Market.title(ing)
 	b.pressed.connect(func(): change(ing, delta))
 	var empty := StyleBoxEmpty.new()
-	for k in ["normal", "hover", "pressed", "focus", "disabled"]:
+	for k in ["normal", "hover", "pressed", "focus"]:
 		b.add_theme_stylebox_override(k, empty)
+	b.add_theme_stylebox_override("disabled", empty)
+	# Disabled keys (nothing to take away / no more stock) fade out in
+	# _refresh_slip(), so they don't look pressable (UX: error prevention).
 	_stall_layer.add_child(b)
 	return b
 
@@ -383,7 +386,7 @@ func _refresh_slip() -> void:
 		y += SLIP_ROW_H
 		shown += 1
 	if cart.is_empty():
-		Art.label(_slip_rows, "Nothing yet", Vector2(1416, 262), 20, Color(0.6, 0.55, 0.5), false, 480, HORIZONTAL_ALIGNMENT_CENTER)
+		Art.label(_slip_rows, "Nothing yet", Vector2(1416, 262), 20, Art.INK_SOFT, false, 480, HORIZONTAL_ALIGNMENT_CENTER)
 	elif cart.size() > MAX_SLIP_ROWS:
 		Art.label(_slip_rows, "+ %d more" % (cart.size() - MAX_SLIP_ROWS), Vector2(1494, y + 4), 18, Art.INK_SOFT)
 	var items := Market.items_in(cart)
@@ -407,6 +410,9 @@ func _refresh_slip() -> void:
 		c.stock.add_theme_color_override("font_color", Color(1, 0.45, 0.35) if have <= 0 else Color(0.95, 0.8, 0.6))
 		c.plus.disabled = q >= have
 		c.minus.disabled = q <= 0
+		for key in [c.plus, c.minus]:
+			key.mouse_default_cursor_shape = Control.CURSOR_ARROW if key.disabled else Control.CURSOR_POINTING_HAND
+			key.modulate = Color(1, 1, 1, 0.3) if key.disabled else Color.WHITE  # flat button: fade its sign
 
 
 ## Pays for the slip; the order is delivered to the restaurant's delivery area.

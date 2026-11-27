@@ -19,11 +19,28 @@ func _ready() -> void:
 	PixelArt.button_icon(resume_button, ["start_dark", "start"])
 	PixelArt.button_icon(settings_button, ["settings"])
 	PixelArt.button_icon(main_menu_button, ["exit"])
+	# Say what happens (the game is saved first), so leaving isn't a surprise.
+	main_menu_button.text = "Save & Main Menu"
+	main_menu_button.tooltip_text = "Your game is saved, then you go back to the main menu."
 	resume_button.pressed.connect(close)
 	settings_button.pressed.connect(_on_settings_pressed)
 	main_menu_button.pressed.connect(_on_main_menu_pressed)
 	resume_button.grab_focus()
 	_add_replay_button()
+	_equal_widths.call_deferred()
+
+
+## UI alignment: all menu buttons share one width (the longest label's), so
+## their edges line up instead of two being wider than the others.
+func _equal_widths() -> void:
+	var col := resume_button.get_parent()
+	var w := 0.0
+	for b in col.get_children():
+		if b is Button:
+			w = maxf(w, b.get_combined_minimum_size().x)
+	for b in col.get_children():
+		if b is Button:
+			b.custom_minimum_size.x = w
 
 
 ## "Replay tutorial": closes the menu and plays Chef Miso's tour of this level.
@@ -36,7 +53,7 @@ func _add_replay_button() -> void:
 	b.custom_minimum_size = settings_button.custom_minimum_size
 	b.theme_type_variation = settings_button.theme_type_variation
 	settings_button.add_sibling(b)
-	PixelArt.button_icon(b, ["start_dark", "start"])
+	PixelArt.button_icon(b, ["start"])  # light icon: same look as the other wood buttons
 	b.pressed.connect(func():
 		close()
 		game.replay_tutorial())

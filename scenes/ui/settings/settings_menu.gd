@@ -30,7 +30,62 @@ func _ready() -> void:
 	code_size_slider.value_changed.connect(_on_code_size_changed)
 	back_button.pressed.connect(close)
 
+	_add_value_labels()
+	_bigger_checkbox()
+	_update_fullscreen_text()
 	master_slider.grab_focus()
+
+
+# --- UI/UX: every slider shows its value, and all sliders line up -------------
+
+var _value_labels := {}
+
+
+## Puts a "%" value after each volume slider (like Code Text Size has), so all
+## four rows read the same way and the sliders share one width and left edge.
+func _add_value_labels() -> void:
+	var w := code_size_slider.custom_minimum_size.x
+	for sl: HSlider in [master_slider, music_slider, sfx_slider]:
+		var row := HBoxContainer.new()
+		row.size_flags_horizontal = sl.size_flags_horizontal
+		var grid := sl.get_parent()
+		grid.add_child(row)
+		grid.move_child(row, sl.get_index())
+		sl.reparent(row)
+		sl.custom_minimum_size.x = w
+		sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var v := Label.new()
+		v.custom_minimum_size = code_size_value.custom_minimum_size
+		v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		row.add_child(v)
+		_value_labels[sl] = v
+		sl.value_changed.connect(func(_x): _show_value(sl))
+		_show_value(sl)
+
+
+func _show_value(sl: HSlider) -> void:
+	var span := sl.max_value - sl.min_value
+	_value_labels[sl].text = "%d%%" % roundi((sl.value - sl.min_value) / span * 100.0) if span > 0 else ""
+
+
+## The default check box is 16 px: draw it 2x so it's easy to see and click.
+func _bigger_checkbox() -> void:
+	for k in ["checked", "unchecked"]:
+		var t: Texture2D = fullscreen_check.get_theme_icon(k)
+		if t == null:
+			continue
+		var img := t.get_image()
+		if img == null:
+			continue
+		if img.is_compressed():
+			img.decompress()
+		img.resize(img.get_width() * 2, img.get_height() * 2, Image.INTERPOLATE_NEAREST)
+		fullscreen_check.add_theme_icon_override(k, ImageTexture.create_from_image(img))
+
+
+## The label says the current state (it used to say "On" even when off).
+func _update_fullscreen_text() -> void:
+	fullscreen_check.text = "On" if fullscreen_check.button_pressed else "Off"
 
 
 func _on_master_changed(v: float) -> void:
@@ -51,6 +106,7 @@ func _on_sfx_changed(v: float) -> void:
 func _on_fullscreen_toggled(on: bool) -> void:
 	SettingsManager.fullscreen = on
 	SettingsManager.apply()
+	_update_fullscreen_text()
 
 
 func _on_code_size_changed(v: float) -> void:

@@ -327,6 +327,8 @@ func run_program() -> void:
 	_stop_requested = false
 	var interp := CInterpreter.new()
 	interp.host = self
+	if world and world.has_method("tutorial_line_delay"):
+		interp.line_delay = world.tutorial_line_delay()
 	interp.output.connect(func(t: String):
 		_log(t.replace("[", "[lb]"), false)
 		_say(t))

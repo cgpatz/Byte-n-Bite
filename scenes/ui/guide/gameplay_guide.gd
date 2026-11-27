@@ -131,6 +131,9 @@ func _on_staff_running(on: bool) -> void:
 
 
 func _next_step() -> void:
+	# Leaving a demo early (Skip demo): stop it.
+	if _i >= 0 and _i < _steps.size() and _steps[_i].has("demo") and _demo_staff and _demo_staff.is_running():
+		_demo_staff.stop_program()
 	_i += 1
 	if _i >= _steps.size():
 		_end()
@@ -163,6 +166,16 @@ func _next_step() -> void:
 			_load_broken(String(st.broken))
 		elif String(st.get("starter", "")) != "":
 			_load_broken(String(st.starter))
+	# Watch first: the demo program runs (read-only) before the quest.
+	var pp = game.programming_panel
+	if pp.code_edit:
+		pp.code_edit.editable = true
+		pp.set_locked_frame("")
+	if st.has("demo"):
+		_start_demo(String(st.demo))
+	elif st.has("quest_index") and _level == 1 and int(st.quest_index) <= 3 and pp.visible:
+		# Chef Miso's first quests: only the lines to fill in can change.
+		pp.set_locked_frame(pp.code_edit.text)
 	# One task, one place: the task is the last line of Chef Miso's box (the
 	# old yellow quest banner, the HUD quest card and the Quest Log stay out of
 	# the way until the tutorial's coding part is over).
@@ -184,6 +197,12 @@ func _next_step() -> void:
 	if _ex_btn:
 		_ex_btn.visible = _ex_code != ""
 		_ex_btn.text = "Show example"
+	if st.has("demo") and _next_btn:
+		_next_btn.visible = true
+		_next_btn.text = "Skip demo ▸"
+		_more.text = "Watch the yellow line"
+	elif _next_btn:
+		_next_btn.text = "Next ▸"
 
 
 ## Index of the last coding-quest step (-1 if none).
@@ -229,6 +248,9 @@ var _ran_tour_this_session := false
 
 func _end() -> void:
 	_ran_tour_this_session = true
+	if game.programming_panel.code_edit:
+		game.programming_panel.code_edit.editable = true
+		game.programming_panel.set_locked_frame("")
 	_show_example("")
 	_set_hud_tour(false)
 	if not GameState.guides_done.has(_level):
@@ -256,7 +278,44 @@ func _process(delta: float) -> void:
 	_arrow.queue_redraw()
 
 
+var _demo_staff: Node
+var _demo_runs := 0
+var _demo_started := 0.0
+
+
+## Runs Chef Miso's demo program on the first staff member, read-only.
+func _start_demo(code: String) -> void:
+	var pp = game.programming_panel
+	var s: Node = pp.staff if pp.visible and pp.staff else null
+	if s == null:
+		for c in game.staff_root.get_children():
+			if c is Staff:
+				s = c
+				break
+	if s == null:
+		return
+	_demo_staff = s
+	_demo_started = _time
+	_demo_runs = s.run_count
+	if s.is_running():
+		s.stop_program()
+		var waited := 0.0
+		while s.is_running() and waited < 3.0:
+			await get_tree().process_frame
+			waited += get_process_delta_time()
+	s.program_source = code
+	if pp.visible and pp.staff == s:
+		pp.code_edit.text = code
+		pp.code_edit.editable = false
+	_demo_runs = s.run_count
+	s.run_program()
+
+
 func _met(cond: String) -> bool:
+	if cond == "demo":
+		# Done when the demo run finished (or, as a safety net, after 40 s).
+		return _demo_staff == null or (not _demo_staff.is_running() and _demo_staff.run_count > _demo_runs) \
+			or _time - _demo_started > 40.0
 	if cond.begins_with("miso:"):
 		return GameState.miso_progress(_level) > int(cond.substr(5))
 	match cond:
@@ -363,6 +422,8 @@ func _target(id: String) -> Rect2:
 				var t := raw.strip_edges()
 				if t.begins_with("int main") or t.begins_with("void main"):
 					in_main = true
+				elif in_main and (t.begins_with("return") or t == "}"):
+					break
 				elif in_main and t == "":
 					if first_blank < 0:
 						first_blank = k
@@ -371,6 +432,8 @@ func _target(id: String) -> Rect2:
 						break
 			if ln < 0:
 				ln = first_blank
+			if ln < 0:
+				return Rect2()  # nothing left to fill in: the green lines show where
 			if ln < 0:
 				return cb.get_global_rect()
 			var r: Rect2i = cb.get_rect_at_line_column(ln, 0)
@@ -718,6 +781,10 @@ func steps_for(level: int) -> Array:
 	var qsteps: Array = []
 	for k in quests.size():
 		var q: Dictionary = quests[k]
+		# "Watch first, then do": a short demo run before a new kitchen command.
+		if q.has("demo") and not GameState.short_tour:
+			qsteps.append({"demo": q.demo.code, "point": "code", "until": "demo", "lock": true,
+				"say": "[b]C Quest %d of %d: %s[/b]\n%s" % [k + 1, quests.size(), q.topic, String(q.demo.say).replace("{who}", who)]})
 		qsteps.append({"quest_index": k, "example": q.example, "point": "code_body", "customer": q.get("customer", ""), "broken": q.get("broken", ""), "starter": q.get("starter", ""),
 			"do": q.do.replace("{who}", who), "until": "miso:%d" % k,
 			"say": "[b]C Quest %d of %d: %s[/b]\n%s" % [k + 1, quests.size(), q.topic, q.say]})

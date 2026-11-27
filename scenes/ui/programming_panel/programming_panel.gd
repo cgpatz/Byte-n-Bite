@@ -88,7 +88,7 @@ func _ready() -> void:
 	zoom_hint.text = "Zoom: Ctrl + wheel · Ctrl+0"
 	zoom_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	zoom_hint.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	zoom_hint.add_theme_font_size_override("font_size", 12)
+	zoom_hint.add_theme_font_size_override("font_size", 14)
 	zoom_hint.add_theme_color_override("font_color", Paper.INK_SOFT)
 	zoom_hint.add_theme_constant_override("outline_size", 0)
 	zoom_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -547,18 +547,146 @@ func _on_line_changed(line: int) -> void:
 		_exec_line = i
 
 
-func _on_error_at(line: int, _msg: String) -> void:
+func _on_error_at(line: int, msg: String) -> void:
 	var i := line - 1
 	if i >= 0 and i < code_edit.get_line_count():
 		code_edit.set_line_background_color(i, ERROR_LINE_COLOR)
 		_error_line = i
 		code_edit.set_caret_line(i)
+		_show_me_where(i, msg)
+
+
+# --- "Show me where": point at the exact spot of a mistake ---------------------------
+
+var _here: Label
+
+
+## Selects the likely spot of the mistake on (or near) the error line and puts
+## a small "here" tag under it: the end of a line missing its ;, the unknown
+## name, or the start of the line's code.
+func _show_me_where(i: int, msg: String) -> void:
+	var line := i
+	var c0 := 0
+	var c1 := 0
+	var m := msg.to_lower()
+	if m.contains("missing ';'") or m.contains("missing ;"):
+		# The ; is missing at the END of this line, or of the line above.
+		for k in [i, i - 1]:
+			if k < 0:
+				continue
+			var t := code_edit.get_line(k).strip_edges(false, true)
+			if t.strip_edges() != "" and not (t.ends_with(";") or t.ends_with("{") or t.ends_with("}") or t.strip_edges().begins_with("//")):
+				line = k
+				c0 = t.length()
+				c1 = t.length()
+				break
+	else:
+		var r := RegEx.new()
+		r.compile("'([A-Za-z_][A-Za-z0-9_]*)'")
+		var hit := r.search(msg)
+		var text := code_edit.get_line(i)
+		if hit and text.find(hit.get_string(1)) >= 0:
+			c0 = text.find(hit.get_string(1))
+			c1 = c0 + hit.get_string(1).length()
+		else:
+			c0 = text.length() - text.strip_edges(true, false).length()
+			c1 = text.strip_edges(false, true).length()
+	if c1 > c0:
+		code_edit.select(line, c0, line, c1)
+	code_edit.set_caret_line(line)
+	code_edit.set_caret_column(c1)
+	if _here == null:
+		_here = Label.new()
+		_here.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_here.add_theme_font_size_override("font_size", 16)
+		_here.add_theme_color_override("font_color", Color("ffd36a"))
+		_here.add_theme_color_override("font_outline_color", Color("3a1c10"))
+		_here.add_theme_constant_override("outline_size", 5)
+		code_edit.add_child(_here)
+	# The tag sits just right of the line's text, on the same row (the exact
+	# spot is selected in the editor).
+	_here.text = "◀ add ; here" if c1 == c0 else "◀ look here"
+	var end_col := maxi(0, code_edit.get_line(line).length() - 1)
+	var at := code_edit.get_rect_at_line_column(line, end_col)
+	if at.position.x < 0:
+		_here.hide()
+		return
+	_here.position = Vector2(at.end.x + 10, at.position.y - 2)
+	_here.show()
 
 
 func _on_code_changed() -> void:
 	if _error_line >= 0:
 		_clear_marks()
+	if _here:
+		_here.hide()
+	if not _frame_prefix.is_empty() or not _frame_suffix.is_empty():
+		_keep_frame()
 	_maybe_complete()
+
+
+# --- Locked frame (Chef Miso's first quests): only the marked lines can change ------
+
+var _frame_prefix := ""
+var _frame_suffix := ""
+var _frame_ok := ""
+const FRAME_LINE_COLOR := Color(0.55, 0.85, 0.45, 0.13)
+
+
+## Locks every line of `code` except the part to fill in: from the first to the
+## last line that is an indented empty line ("    ") or contains "____". The
+## player can type any number of lines there; the rest stays as it is.
+## Call with "" to unlock.
+func set_locked_frame(code: String) -> void:
+	if _here:
+		_here.hide()
+	_frame_prefix = ""
+	_frame_suffix = ""
+	_paint_frame(false)
+	if code == "":
+		return
+	var lines := code.split("\n")
+	var first := -1
+	var last := -1
+	for k in lines.size():
+		if (lines[k] != "" and lines[k].strip_edges() == "") or lines[k].contains("____"):
+			if first < 0:
+				first = k
+			last = k
+	if first < 0:
+		return
+	_frame_prefix = "\n".join(lines.slice(0, first)) + "\n"
+	_frame_suffix = "\n" + "\n".join(lines.slice(last + 1))
+	_frame_ok = code
+	_paint_frame(true)
+
+
+func _keep_frame() -> void:
+	var t := code_edit.text
+	if t.begins_with(_frame_prefix) and t.ends_with(_frame_suffix) and t.length() >= _frame_prefix.length() + _frame_suffix.length():
+		_frame_ok = t
+		_paint_frame(true)
+		return
+	# Changed a locked line: put it back (only the green lines can change now).
+	var cl := code_edit.get_caret_line()
+	var cc := code_edit.get_caret_column()
+	code_edit.text = _frame_ok
+	code_edit.set_caret_line(clampi(cl, 0, code_edit.get_line_count() - 1))
+	code_edit.set_caret_column(cc)
+	_paint_frame(true)
+	var g := get_tree().get_first_node_in_group("game_root")
+	if g and g.get("hud"):
+		g.hud.show_toast("In this quest only the green lines can change. Write your code there.")
+
+
+func _paint_frame(on: bool) -> void:
+	var n := code_edit.get_line_count()
+	var a := _frame_prefix.count("\n")
+	var b := n - _frame_suffix.count("\n")
+	for k in n:
+		if k == _exec_line or k == _error_line:
+			continue
+		code_edit.set_line_background_color(k, FRAME_LINE_COLOR if on and k >= a and k < b else Color(0, 0, 0, 0))
 
 
 # --- Typing helpers: autocomplete and the snippet bar ----------------------------
@@ -649,7 +777,7 @@ func _fill_snippet_bar() -> void:
 		c.queue_free()
 	var l := Label.new()
 	l.text = "Insert:"
-	l.add_theme_font_size_override("font_size", 13)
+	l.add_theme_font_size_override("font_size", 15)
 	l.add_theme_color_override("font_color", Paper.INK_SOFT)
 	l.add_theme_constant_override("outline_size", 0)
 	_snippet_bar.add_child(l)
@@ -658,7 +786,7 @@ func _fill_snippet_bar() -> void:
 		b.text = sn[0]
 		b.tooltip_text = sn[2]
 		b.focus_mode = Control.FOCUS_NONE
-		b.add_theme_font_size_override("font_size", 13)
+		b.add_theme_font_size_override("font_size", 15)
 		b.add_theme_constant_override("outline_size", 0)
 		b.set_meta("paper_skip", true)
 		for st_name in ["normal", "hover", "pressed", "focus"]:
@@ -698,9 +826,13 @@ func _clear_executing() -> void:
 		if _exec_line != _error_line:
 			code_edit.set_line_background_color(_exec_line, Color(0, 0, 0, 0))
 	_exec_line = -1
+	if not _frame_prefix.is_empty():
+		_paint_frame(true)
 
 
 func _clear_marks() -> void:
+	if _here:
+		_here.hide()
 	_clear_executing()
 	if _error_line >= 0 and _error_line < code_edit.get_line_count():
 		code_edit.set_line_background_color(_error_line, Color(0, 0, 0, 0))
@@ -732,7 +864,7 @@ func _paper_skin() -> void:
 	code_edit.add_theme_stylebox_override("normal", code_sb)
 	code_edit.add_theme_stylebox_override("focus", code_sb)
 	code_edit.add_theme_color_override("background_color", CODE_BG)
-	code_edit.add_theme_color_override("line_number_color", Color("8a7158"))
+	code_edit.add_theme_color_override("line_number_color", Color("a8906f"))
 	var rec := Paper.receipt(10)
 	console.add_theme_stylebox_override("normal", rec)
 	console.add_theme_color_override("default_color", Paper.INK)

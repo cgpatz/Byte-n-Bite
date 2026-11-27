@@ -257,7 +257,7 @@ func _add_staff_row(i: int, entry: Dictionary) -> void:
 
 ## The manager's picture: first frame (standing, facing down) of manager art.
 func _show_portrait() -> void:
-	var tex := PixelArt.character("character", "manager")
+	var tex: Texture2D = GameState.manager_texture(GameState.manager_look)
 	if tex == null:
 		_portrait.texture = null
 		return

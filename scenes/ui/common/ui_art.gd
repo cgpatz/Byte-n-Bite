@@ -13,7 +13,7 @@ const DIR := "res://assets/ui/windows/"
 
 const INK := Color(0.24, 0.13, 0.07)          # dark brown text on paper
 const INK_SOFT := Color(0.45, 0.33, 0.24)     # secondary text on paper
-const INK_LOCKED := Color(0.6, 0.5, 0.4)      # locked rows
+const INK_LOCKED := Color("76604d")     # locked rows (4.6:1 on paper, WCAG AA)
 const CREAM := Color(1, 0.93, 0.8)            # text on wood
 const GOLD := Color(1, 0.85, 0.5)
 const RED_HEAD := Color(0.6, 0.2, 0.12)       # headings on paper
@@ -94,6 +94,19 @@ static func style(path: String, m := [5, 5, 5, 6], content := Vector4(20, 8, 20,
 	return s
 
 
+## Keyboard focus ring (gold outline). Shown when a button is reached with Tab /
+## arrow keys, not on mouse clicks (gui/common/show_focus_state_on_pointer_event).
+static func focus_ring() -> StyleBox:
+	var f := StyleBoxFlat.new()
+	f.draw_center = false
+	f.set_border_width_all(3)
+	f.border_color = Color(1, 0.84, 0.35, 0.95)
+	f.set_corner_radius_all(8)
+	f.set_expand_margin_all(4)
+	f.anti_aliasing = false
+	return f
+
+
 ## Wood plank button (button_small.png), or the gold one.
 static func button(parent: Control, text: String, rect: Rect2, gold := false, font_size := 26) -> Button:
 	var b := Button.new()
@@ -114,12 +127,14 @@ static func set_button_look(b: Button, gold: bool, font_size := 26) -> void:
 	b.add_theme_stylebox_override("hover", style(path, [5, 5, 5, 6], Vector4(20, 8, 20, 12), Color(1.12, 1.08, 1.0)))
 	b.add_theme_stylebox_override("pressed", style(path, [5, 5, 5, 6], Vector4(20, 12, 20, 8), Color(0.85, 0.82, 0.78)))
 	b.add_theme_stylebox_override("hover_pressed", b.get_theme_stylebox("pressed"))
-	b.add_theme_stylebox_override("disabled", style(path, [5, 5, 5, 6], Vector4(20, 8, 20, 12), Color(0.6, 0.6, 0.6)))
-	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	# Disabled must LOOK disabled (UX: error prevention): faded plank + muted text.
+	b.add_theme_stylebox_override("disabled", style(path, [5, 5, 5, 6], Vector4(20, 8, 20, 12), Color(0.55, 0.52, 0.5, 0.6)))
+	b.add_theme_stylebox_override("focus", focus_ring())
 	b.add_theme_font_size_override("font_size", font_size)
 	var c := Color(0.29, 0.15, 0.06) if gold else CREAM
 	for k in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
 		b.add_theme_color_override(k, c)
+	b.add_theme_color_override("font_disabled_color", Color(0.29, 0.15, 0.06, 0.55) if gold else Color(1, 0.93, 0.8, 0.5))
 	b.add_theme_constant_override("outline_size", 0)
 
 

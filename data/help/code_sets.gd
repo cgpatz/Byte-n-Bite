@@ -27,6 +27,10 @@ static func all_sets() -> Array:
 	out.append({"group": "Library", "title": "make_dish(int dish)", "level": 5,
 		"note": "Paste into a Library slot (L). Every staff program can then call make_dish(order);",
 		"code": make_dish()})
+	for blv in range(1, 6):
+		for bq in BugQuests.for_level(blv):
+			out.append({"group": "Fix the Bug", "title": "L%d %s (fixed)" % [blv, bq.title], "level": blv,
+				"note": "Answer for the Fix-the-Bug quest: " + _plain(String(bq.task)), "code": bq.answer})
 	out.append({"group": "Library", "title": "wash_all()", "level": 5,
 		"note": "Paste into a Library slot (L). Washes every dirty plate at the SINK (Level 5).",
 		"code": WASH_ALL})
@@ -289,6 +293,7 @@ void fetch_cook_plate(int item, int station) {
 
 
 const MisoQuests := preload("res://data/help/miso_quests.gd")
+const BugQuests := preload("res://data/help/bug_quests.gd")
 
 
 static func _main(body: String) -> String:

@@ -13,6 +13,9 @@ const UI_ICON_SCALE := 2
 
 ## Emitted by the HUD buttons: "recipe_book", "library" or "stats".
 signal window_requested(which: String)
+## Quest Log > Fix the Bug: the player picked a bug quest to try.
+signal bug_quest_requested(id: String)
+const BugQuests := preload("res://data/help/bug_quests.gd")
 
 var _toast_tween: Tween
 var _player_label: Label
@@ -259,7 +262,7 @@ func _build_challenges() -> void:
 	_chal_label.scroll_active = false
 	_chal_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_chal_label.custom_minimum_size = Vector2(150, 0)
-	_chal_label.add_theme_font_size_override("normal_font_size", 13)
+	_chal_label.add_theme_font_size_override("normal_font_size", 15)
 	_chal_label.add_theme_constant_override("outline_size", 0)
 	_chal_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	head.add_child(_chal_label)
@@ -369,10 +372,35 @@ func _refresh_challenges() -> void:
 			if unlocked:
 				sec3.add_child(_ql_item("★ " + m.title, m.task, "+%d coins · +%d EXP" % [m.coins, m.exp], GameState.mastery_done(lv, m.id), m.how))
 			else:
-				sec3.add_child(_ql_line("[color=#8a7a66]★ %s: unlocks with the Level Challenge.[/color]" % m.title, 13))
+				sec3.add_child(_ql_line("[color=#76604d]★ %s: unlocks with the Level Challenge.[/color]" % m.title, 15))
 		_ql_body.add_child(sec3.get_parent())
+	# 5) Fix the Bug (optional): click one to open the editor with the buggy program.
+	var bugs: Array = BugQuests.for_level(lv)
+	if not bugs.is_empty():
+		var nd := bugs.filter(func(b): return GameState.bug_done(lv, b.id)).size()
+		var sec4 := _ql_section("Fix the Bug (optional)", "%d / %d" % [nd, bugs.size()], Color(0.85, 0.35, 0.3))
+		for b in bugs:
+			var done_b: bool = GameState.bug_done(lv, b.id)
+			if not unlocked:
+				sec4.add_child(_ql_line("[color=#76604d]• %s: opens after Chef Miso's quests.[/color]" % b.title, 15))
+				continue
+			var row := HBoxContainer.new()
+			row.add_theme_constant_override("separation", 6)
+			var info := _ql_line("%s [b][color=%s]%s[/color][/b]  [color=#6b5442][font_size=12]+%d coins · +%d EXP[/font_size][/color]" % [
+				"☑" if done_b else "☐", "#336f24" if done_b else "#3a2a1e", b.title, b.coins, b.exp], 14)
+			row.add_child(info)
+			var go := Paper.button("Try again" if done_b else "Fix it ▸", not done_b, 14)
+			go.custom_minimum_size = Vector2(96, 32)
+			go.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			go.focus_mode = Control.FOCUS_NONE
+			go.tooltip_text = "Open the code editor with this buggy program"
+			var bid: String = b.id
+			go.pressed.connect(func(): bug_quest_requested.emit(bid))
+			row.add_child(go)
+			sec4.add_child(row)
+		_ql_body.add_child(sec4.get_parent())
 	if lv < GameState.MAX_RESTAURANT_LEVEL and GameState.goals_left(lv).is_empty() and GameState.challenges_left(lv).is_empty() and unlocked:
-		_ql_body.add_child(_ql_line("[color=#3f7a2e][b]All done: upgrade the restaurant at %s![/b][/color]" % _upgrade_spot(), 15))
+		_ql_body.add_child(_ql_line("[color=#336f24][b]All done: upgrade the restaurant at %s![/b][/color]" % _upgrade_spot(), 15))
 	var open: bool = SettingsManager.goals_open
 	var left: int = GameState.goals_left(lv).size() + GameState.challenges_left(lv).size() + miso_left
 	_goals_tab.text = "%s Quests  ·  %d left" % ["◂" if open else "▸", left]
@@ -434,7 +462,7 @@ func _ql_section(title: String, count: String, accent: Color) -> VBoxContainer:
 	h.add_child(l)
 	var c := Label.new()
 	c.text = count
-	c.add_theme_font_size_override("font_size", 13)
+	c.add_theme_font_size_override("font_size", 15)
 	c.add_theme_color_override("font_color", QL_SOFT)
 	c.add_theme_constant_override("outline_size", 0)
 	h.add_child(c)
@@ -462,7 +490,7 @@ func _ql_miso_card(lv: int, quests: Array) -> Control:
 	col.add_theme_constant_override("separation", 2)
 	row.add_child(col)
 	if k >= quests.size():
-		col.add_child(_ql_line("[color=#3f7a2e][b]All quests done! ✔[/b][/color]\n[color=#6b5442]The Level Challenge is open.[/color]", 14))
+		col.add_child(_ql_line("[color=#336f24][b]All quests done! ✔[/b][/color]\n[color=#6b5442]The Level Challenge is open.[/color]", 14))
 	else:
 		var q: Dictionary = quests[k]
 		var who := "your staff"
@@ -551,7 +579,7 @@ func _ql_line(bbcode: String, fs: int) -> RichTextLabel:
 ## A challenge row: tick box, title, reward, and the task (hover for an example).
 func _ql_item(title: String, task: String, reward: String, done: bool, how: String) -> Control:
 	var r := _ql_line("%s [b][color=%s]%s[/color][/b]  [color=#6b5442][font_size=12]%s[/font_size][/color]%s" % [
-		"☑" if done else "☐", "#3f7a2e" if done else "#3a2a1e", title, reward,
+		"☑" if done else "☐", "#336f24" if done else "#3a2a1e", title, reward,
 		"" if done else "\n[color=#6b5442][font_size=12]%s[/font_size][/color]" % task], 14)
 	r.tooltip_text = "%s\n\nExample: %s" % [task, how]
 	return r
@@ -564,7 +592,7 @@ func _ql_goal(title: String, have: int, total: int, done: bool) -> Control:
 		v.tooltip_text = "Profit = what customers pay minus what the ingredients cost at the Market."
 	v.add_theme_constant_override("separation", 2)
 	v.add_child(_ql_line("%s [color=%s]%s[/color]  [color=#6b5442]%d / %d[/color]" % [
-		"☑" if done else "☐", "#3f7a2e" if done else "#3a2a1e", title, have, total], 14))
+		"☑" if done else "☐", "#336f24" if done else "#3a2a1e", title, have, total], 14))
 	var bar := ProgressBar.new()
 	bar.max_value = maxi(1, total)
 	bar.value = have
@@ -1043,18 +1071,23 @@ func _order_tile(o: Dictionary) -> Control:
 		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		v.add_child(ic)
 		var left_n := int(o.get("left", 1))
-		var nm := Paper.label(Kitchen.title_of(o.dish) + (" ×%d" % left_n if left_n > 1 else ""), 14, Paper.INK, true)
+		var nm := Paper.label(Kitchen.title_of(o.dish) + (" ×%d" % left_n if left_n > 1 else ""), 15, Paper.INK, true)
 		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		nm.clip_text = true
 		nm.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		v.add_child(nm)
 		holder.tooltip_text = "%s%s%s%s" % [Kitchen.title_of(o.dish), "  ×%d plates left (of %d)" % [left_n, int(o.get("qty", 1))] if int(o.get("qty", 1)) > 1 else "", "  (ticket #%d)" % o.ticket if o.posted else "", "  · being made" if busy else ""]
 	else:
-		var q := Paper.label("?", 40, Paper.INK_SOFT, true)
+		var q := Paper.label("?", 36, Paper.INK_SOFT, true)
 		q.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		q.custom_minimum_size.y = 66
+		q.custom_minimum_size.y = 44
 		q.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		v.add_child(q)
+		# Say what the "?" means right on the ticket (not only in the tooltip).
+		var hint := Paper.label("take_order()", 14, Paper.INK, false)
+		hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		hint.clip_text = true
+		v.add_child(hint)
 		holder.tooltip_text = "Order not taken yet: use take_order()"
 	var bar := ProgressBar.new()
 	bar.max_value = 1.0
@@ -1087,7 +1120,7 @@ func _order_tile(o: Dictionary) -> Control:
 		if key.begins_with("t"):
 			badge_text = str(int(key.substr(1).get_slice("_", 0)) + 1)
 		else:
-			badge_text = "S"
+			badge_text = "Bar"  # counter seat (was "S", which nobody could read)
 	var badge := PanelContainer.new()
 	var bsb := StyleBoxFlat.new()
 	bsb.bg_color = Paper.RED

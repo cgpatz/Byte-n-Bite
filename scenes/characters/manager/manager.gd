@@ -26,9 +26,10 @@ var _bubble: Node2D
 
 
 func _ready() -> void:
-	var tex: Texture2D = $Sprite.texture
+	# The look picked on the New Game screen (the cat by default).
+	var tex: Texture2D = GameState.manager_texture(GameState.manager_look)
 	if tex == null:
-		tex = PixelArt.character("character", "manager")
+		tex = $Sprite.texture
 	PixelArt.setup_character($Sprite, tex, FEET_Y)
 	var has_art: bool = tex != null
 	if has_art:

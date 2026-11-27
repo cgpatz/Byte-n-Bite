@@ -44,6 +44,7 @@ void fetch_and_cook(int item) {
 const Progression := preload("res://data/progression/progression.gd")
 const Kitchen := preload("res://systems/kitchen/kitchen_rules.gd")
 const Market := preload("res://systems/market/market_rules.gd")
+const BugQuests := preload("res://data/help/bug_quests.gd")
 ## Grand Restaurant table slots inside the Café room (used once the Café opens).
 const CAFE_TABLE_SLOTS := 4
 
@@ -58,6 +59,22 @@ const LEVELS: Array[RestaurantLevelData] = [
 ## Name of this game/save (shown on the Load Game screen) and the manager's name.
 var game_name := ""
 var manager_name := "Manager"
+## The manager's look, picked on the New Game screen (assets/character/...).
+## "cat" is the original manager; the others are in assets/character/managers/.
+const MANAGER_LOOKS := [
+	["cat", "Cat"], ["shiba", "Shiba"], ["panda", "Panda"],
+	["bunny", "Bunny"], ["frog", "Frog"], ["bear", "Bear"],
+]
+var manager_look := "cat"
+
+
+## Walk sheet for a manager look (the cat when the look is unknown).
+static func manager_texture(look: String) -> Texture2D:
+	if look != "cat":
+		var p := "res://assets/character/managers/%s_sheet.png" % look
+		if ResourceLoader.exists(p):
+			return load(p)
+	return load("res://assets/character/manager_sheet.png")
 
 ## Stats: dishes served per dish name ({"EGGSILOG": 3}) and coins earned from sales.
 var dishes_served := {}
@@ -175,6 +192,7 @@ func _ready() -> void:
 func reset() -> void:
 	game_name = ""
 	manager_name = "Manager"
+	manager_look = "cat"
 	dishes_served = {}
 	coins_from_sales = 0
 	customers_lost = 0
@@ -217,7 +235,7 @@ func reset() -> void:
 ## Gameplay state written to the save file.
 func to_save() -> Dictionary:
 	return {
-		"game_name": game_name, "manager_name": manager_name,
+		"game_name": game_name, "manager_name": manager_name, "manager_look": manager_look,
 		"money": money, "restaurant_level": restaurant_level,
 		"player_level": player_level, "player_exp": player_exp,
 		"table_chairs": table_chairs,
@@ -245,6 +263,7 @@ func from_save(d: Dictionary) -> void:
 	reset()
 	game_name = str(d.get("game_name", ""))
 	manager_name = str(d.get("manager_name", "Manager"))
+	manager_look = str(d.get("manager_look", "cat"))
 	var chairs: Array[int] = []
 	for c in d.get("table_chairs", START_SEATING):
 		chairs.append(int(c))
@@ -760,6 +779,26 @@ func complete_mastery(level: int, id: String) -> bool:
 	challenges_done.append(key)
 	money += int(g.coins)
 	add_exp(int(g.exp), "challenge")
+	quests_changed.emit()
+	return true
+
+
+## Fix-the-Bug quests (optional, data/help/bug_quests.gd), saved in
+## challenges_done as "<level>:bug_<id>".
+func bug_done(level: int, id: String) -> bool:
+	return ("%d:bug_%s" % [level, id]) in challenges_done
+
+
+func complete_bug(level: int, id: String) -> bool:
+	var key := "%d:bug_%s" % [level, id]
+	if key in challenges_done:
+		return false
+	var q: Dictionary = BugQuests.find(id)
+	if q.is_empty():
+		return false
+	challenges_done.append(key)
+	money += int(q.coins)
+	add_exp(int(q.exp), "challenge")
 	quests_changed.emit()
 	return true
 

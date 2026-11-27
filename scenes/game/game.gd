@@ -1682,6 +1682,7 @@ func _add_windows() -> void:
 		ui.add_child(w)
 		w.closed.connect(_on_panel_closed)
 	hud.window_requested.connect(_open_window)
+	hud.bug_quest_requested.connect(start_bug_quest)
 	stats_panel.staff_upgrade_requested.connect(offer_staff_upgrade)
 	programming_panel.upgrade_requested.connect(offer_staff_upgrade)
 
@@ -1712,6 +1713,88 @@ func _open_window(which: String) -> void:
 
 func _on_panel_closed() -> void:
 	manager.can_move = not _modal_open()
+	# Closing the editor in the middle of a Fix-the-Bug quest pauses it: the
+	# staff member gets their own program back (the quest stays in the Quest Log).
+	if not _bug.is_empty():
+		_end_bug_quest("Bug quest paused: %s's own program is back. Try it again any time from the Quest Log." % _bug.staff.staff_name)
+
+
+# --- Fix-the-Bug quests (Quest Log, optional) -----------------------------------------
+
+const BugQuests := preload("res://data/help/bug_quests.gd")
+## The bug quest being tried: {"id", "level", "staff", "backup" (their own program)}.
+var _bug := {}
+
+
+## Quest Log > Fix it: open the editor for a staff member with the buggy program.
+func start_bug_quest(id: String) -> void:
+	var q: Dictionary = BugQuests.find(id)
+	if q.is_empty() or _staff_list().is_empty():
+		return
+	if guide and guide.is_running():
+		hud.show_toast("Finish Chef Miso's tutorial first.")
+		return
+	var pp = programming_panel
+	var staff: Staff = pp.staff if pp.visible and pp.staff else _staff_list()[0]
+	if not _bug.is_empty():
+		_end_bug_quest("")
+	var own: String = pp.code_edit.text if pp.visible and pp.staff == staff else staff.program_source
+	if staff.is_running():
+		staff.stop_program()
+	_bug = {"id": id, "level": BugQuests.level_of(id), "staff": staff, "backup": own}
+	if id == "b5_wash":
+		GameState.dirty_plates = maxi(GameState.dirty_plates, 3)  # something to wash
+		GameState.plates_changed.emit()
+	if not pp.visible or pp.staff != staff:
+		_open_programming_panel(staff)
+	pp.code_edit.text = q.broken
+	staff.program_source = q.broken
+	var plain := func(t: String) -> String: return t.replace("[b]", "").replace("[/b]", "")
+	hud.notify("Fix the Bug: %s" % q.title, "%s\n%s Then press Run." % [plain.call(q.story), plain.call(q.task)],
+			load("res://assets/ui/windows/tutorial/mentor.png"), Color(0.85, 0.35, 0.3), 12.0)
+
+
+## Ends the bug quest and gives the staff member their own program back.
+func _end_bug_quest(toast: String) -> void:
+	if _bug.is_empty():
+		return
+	var staff: Staff = _bug.staff
+	var own: String = _bug.backup
+	_bug = {}
+	if is_instance_valid(staff):
+		staff.program_source = own
+		if programming_panel.visible and programming_panel.staff == staff:
+			programming_panel.code_edit.text = own
+	if toast != "":
+		hud.show_toast(toast)
+
+
+## Slow motion while Chef Miso teaches Level 1: each line waits a moment, so the
+## highlighted line and what the staff member does can be followed.
+func tutorial_line_delay() -> float:
+	if guide and guide.is_running() and GameState.restaurant_level == 1 and not GameState.short_tour:
+		return 0.45
+	return 0.0
+
+
+func _check_bug_run(staff: Node) -> void:
+	if _bug.is_empty() or staff != _bug.staff or _bug.get("done", false):
+		return
+	var q: Dictionary = BugQuests.find(_bug.id)
+	if BugQuests.met(q.check, staff.run_trace):
+		var first: bool = GameState.complete_bug(int(_bug.level), String(_bug.id))
+		hud.clear_notices("Not fixed yet")
+		hud.notify("Bug fixed! ✔", "%s%s" % [q.title, ("   +%d coins · +%d EXP" % [q.coins, q.exp]) if first else "   (already done before)"],
+				load("res://assets/ui/windows/tutorial/mentor.png"), Color(0.35, 0.65, 0.35), 6.0)
+		Sfx.play("serve", -2.0)
+		var who: String = staff.staff_name
+		var done_id: String = _bug.id
+		_bug["done"] = true
+		get_tree().create_timer(2.5).timeout.connect(func():
+			if _bug.get("id", "") == done_id and _bug.get("done", false):
+				_end_bug_quest("%s's own program is back." % who))
+	else:
+		hud.notify("Not fixed yet", String(q.hint), null, Color(0.85, 0.55, 0.3), 8.0)
 
 
 ## Pop-ups that need an answer first (they stop the manager and the hotkeys).
@@ -2266,6 +2349,7 @@ func _shift_sale(dish: String, coins: int) -> void:
 ## Called by a staff member when a Run ends: counts programs, bugs fixed (an
 ## error, then a clean Run) and which C ideas were used.
 func on_run_finished(staff: Node) -> void:
+	_check_bug_run(staff)
 	if _shift.is_empty():
 		_shift_new()
 	_shift.runs += 1

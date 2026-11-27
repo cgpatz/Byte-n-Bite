@@ -527,6 +527,32 @@ func _ready() -> void:
 	_report(game.stats_panel._headers[0].text == "Staff" and game.stats_panel._rows.get_child_count() >= 2,
 		"Stats window has a Staff page with Upgrade buttons")
 	game.stats_panel.close()
+	# Fix-the-Bug quests: the buggy program doesn't pass, the fixed one does, and
+	# the staff member gets their own program back.
+	var BQ = preload("res://data/help/bug_quests.gd")
+	var bug_bad: Array = []
+	var lv_keep: int = GameState.restaurant_level
+	GameState.restaurant_level = 5
+	await get_tree().process_frame
+	for blv in range(1, 6):
+		for bq in BQ.for_level(blv):
+			jn.program_source = "int main() {\n    printf(\"mine\\n\");\n    return 0;\n}\n"
+			game.start_bug_quest(bq.id)
+			var ok_open: bool = jn.program_source == bq.broken
+			GameState.dirty_plates = maxi(GameState.dirty_plates, 3)
+			if bq.id != "b3_forever":   # the broken one loops forever
+				await jn.run_program()
+				if BQ.met(bq.check, jn.run_trace):
+					bug_bad.append(bq.id + " (broken passes)")
+			jn.program_source = bq.answer
+			await jn.run_program()
+			if not (ok_open and GameState.bug_done(blv, bq.id)):
+				bug_bad.append(bq.id + " (fix not counted)")
+			game._end_bug_quest("")
+	_report(bug_bad.is_empty() and jn.program_source.contains("mine"), "Fix-the-Bug: 10 quests, broken fails, fixed passes, own program comes back %s" % [bug_bad])
+	game.programming_panel.close()
+	GameState.restaurant_level = lv_keep
+	await get_tree().process_frame
 	var price_before := GameState.money
 	game.place_order(null, "EGGSILOG")
 	var o: Dictionary = game.orders[game.orders.size() - 1]
