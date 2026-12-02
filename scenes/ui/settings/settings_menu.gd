@@ -8,6 +8,7 @@ signal closed
 @onready var music_slider: HSlider = %MusicSlider
 @onready var sfx_slider: HSlider = %SfxSlider
 @onready var fullscreen_check: CheckBox = %FullscreenCheck
+@onready var hide_run_check: CheckBox = get_node_or_null("%HideOnRunCheck")
 @onready var code_size_slider: HSlider = %CodeSizeSlider
 @onready var code_size_value: Label = %CodeSizeValue
 @onready var code_preview: Label = %CodePreview
@@ -27,6 +28,13 @@ func _ready() -> void:
 	music_slider.value_changed.connect(_on_music_changed)
 	sfx_slider.value_changed.connect(_on_sfx_changed)
 	fullscreen_check.toggled.connect(_on_fullscreen_toggled)
+	if hide_run_check:
+		hide_run_check.button_pressed = s.hide_editor_on_run
+		hide_run_check.text = "On" if s.hide_editor_on_run else "Off"
+		hide_run_check.toggled.connect(func(on: bool):
+			SettingsManager.hide_editor_on_run = on
+			SettingsManager.save_settings()
+			hide_run_check.text = "On" if on else "Off")
 	code_size_slider.value_changed.connect(_on_code_size_changed)
 	back_button.pressed.connect(close)
 

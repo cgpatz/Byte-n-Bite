@@ -104,6 +104,8 @@ func run(level: int, replay := false) -> void:
 		if s.has_signal("running_changed") and not s.running_changed.is_connected(_on_staff_running):
 			s.running_changed.connect(_on_staff_running)
 	_start_pos = game.manager.global_position
+	if not game.programming_panel.opened.is_connected(_on_editor_opened):
+		game.programming_panel.opened.connect(_on_editor_opened)
 	_root.show()
 	_i = -1
 	# Coming back to a level whose coding quests were started: skip the tour
@@ -146,6 +148,16 @@ func _next_step() -> void:
 		_step_label.text = ""  # tour lines: no "3 / 28" counter (it made the tutorial look long)
 	_point = st.get("point", "")
 	_waiting_click = not st.has("until")
+	# Quests and demos need the code in view: open the editor if Run folded it.
+	if (st.has("quest_index") or st.has("demo")) and not game.programming_panel.visible:
+		var s0: Node = game.programming_panel.staff
+		if s0 == null or not is_instance_valid(s0):
+			for c in game.staff_root.get_children():
+				if c is Staff:
+					s0 = c
+					break
+		if s0:
+			game.programming_panel.open(s0)
 	if st.has("until"):
 		if st.get("until") == "moved":
 			_start_pos = game.manager.global_position
@@ -178,13 +190,7 @@ func _next_step() -> void:
 	if st.has("demo"):
 		_start_demo(String(st.demo))
 	elif st.has("quest_index") and _level == 1 and pp.visible:
-		# Level 1 quests: only the lines to change / fill / order are green and
-		# editable; the rest of the program is Chef Miso's and stays put.
-		var ed: Array = st.get("editable", [])
-		if ed.size() == 2:
-			pp.set_locked_range(pp.code_edit.text, int(ed[0]), int(ed[1]))
-		elif String(st.get("mode", "")) in ["fill", "write"]:
-			pp.set_locked_frame(pp.code_edit.text)
+		_apply_frame(st)
 	if st.get("load_eggsilog", false):
 		var qs: Array = MisoQuests.for_level(_level)
 		for q in qs:
@@ -287,12 +293,36 @@ func _next_hint(st: Dictionary, hs: Array) -> void:
 
 
 ## "Not quite yet" feedback after a Run goes into Chef Miso's box (one place to
-## look), under the task, instead of a separate notice.
+## look), under the task, instead of a separate notice. If Run folded the
+## editor away, it comes back after a moment (the bubble has been seen).
 func feedback(text: String) -> void:
 	var st: Dictionary = current_step()
 	if not st.has("quest_index"):
 		return
 	_type(_quest_text_for(st) + "\n[color=#c9b08a][b]Not quite yet:[/b][/color] " + text)
+	var pp = game.programming_panel
+	if not pp.visible:
+		await get_tree().create_timer(1.6).timeout
+		if current_step() == st and not pp.visible and pp.get("_tab_staff"):
+			pp.open(pp._tab_staff)
+
+
+## Level 1 quests: only the lines to change / fill / order are green and
+## editable; the rest of the program is Chef Miso's and stays put.
+func _apply_frame(st: Dictionary) -> void:
+	var pp = game.programming_panel
+	var ed: Array = st.get("editable", [])
+	if ed.size() == 2:
+		pp.set_locked_range(pp.code_edit.text, int(ed[0]), int(ed[1]))
+	elif String(st.get("mode", "")) in ["fill", "write"]:
+		pp.set_locked_frame(pp.code_edit.text)
+
+
+## The editor was opened again (tab or E) during a quest: lock its lines again.
+func _on_editor_opened() -> void:
+	var st: Dictionary = current_step()
+	if st.has("quest_index") and _level == 1 and not st.has("demo"):
+		_apply_frame(st)
 
 
 func _quest_text_for(st: Dictionary) -> String:

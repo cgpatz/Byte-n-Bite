@@ -10,6 +10,9 @@ var music_volume := 0.8
 var sfx_volume := 0.8
 var fullscreen := false
 var code_font_size := 16  # code editor font size (Settings)
+## Run folds the code editor into its side tab, so the kitchen (and the staff
+## thought bubbles) can be seen while the program runs (Settings).
+var hide_editor_on_run := true
 ## Code editor window opacity (Settings): 0.3 = see-through, 1.0 = solid.
 var code_opacity := 1.0
 ## Where the floating code window was left (position + size). Empty = default.
@@ -63,6 +66,7 @@ func load_settings() -> void:
 	sfx_volume = cfg.get_value("audio", "sfx", sfx_volume)
 	fullscreen = cfg.get_value("display", "fullscreen", fullscreen)
 	code_font_size = cfg.get_value("editor", "code_font_size", code_font_size)
+	hide_editor_on_run = bool(cfg.get_value("editor", "hide_on_run", hide_editor_on_run))
 	code_opacity = cfg.get_value("editor", "code_opacity", code_opacity)
 	code_window = cfg.get_value("editor", "code_window", code_window)
 	windows = cfg.get_value("editor", "windows", windows)
@@ -90,6 +94,7 @@ func save_settings() -> void:
 	cfg.set_value("audio", "sfx", sfx_volume)
 	cfg.set_value("display", "fullscreen", fullscreen)
 	cfg.set_value("editor", "code_font_size", code_font_size)
+	cfg.set_value("editor", "hide_on_run", hide_editor_on_run)
 	cfg.set_value("editor", "code_opacity", code_opacity)
 	cfg.set_value("editor", "code_window", code_window)
 	cfg.set_value("editor", "windows", windows)

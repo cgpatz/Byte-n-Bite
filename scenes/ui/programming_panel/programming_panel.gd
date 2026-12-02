@@ -6,6 +6,8 @@ extends Control
 ## follows it. Where it was left is remembered (SettingsManager.code_window).
 
 signal closed
+## Emitted when the editor opens for a staff member (the guide re-locks its lines).
+signal opened
 ## The Upgrade button was pressed (Game shows the confirm pop-up).
 signal upgrade_requested(staff_name: String)
 
@@ -391,6 +393,7 @@ func open(for_staff: Staff) -> void:
 	_apply_rect(SettingsManager.code_window)
 	code_edit.grab_focus()
 	_close_tab()
+	opened.emit()
 
 
 func close() -> void:
@@ -482,6 +485,10 @@ func _on_run_pressed() -> void:
 		staff.restart_program()
 	else:
 		staff.run_program()  # runs in the background; the panel can be closed
+	# Watch it happen: the editor folds into its side tab so the kitchen and the
+	# thought bubbles show. An error brings it back (see _on_tab_error).
+	if SettingsManager.hide_editor_on_run:
+		_hide_after_run.call_deferred()
 
 
 func _on_stop_pressed() -> void:
@@ -1462,6 +1469,16 @@ func _build_hide_button(head: HBoxContainer) -> void:
 	head.move_child(_hide_btn, close_button.get_index())
 
 
+## After Run: fold into the tab, unless the code stopped with an error right away
+## (then the red line stays in view).
+func _hide_after_run() -> void:
+	if _error_line >= 0 or not visible or staff == null:
+		return
+	if bool(staff.run_trace.get("error", false)) and not staff.is_running():
+		return
+	_hide_to_tab()
+
+
 func _hide_to_tab() -> void:
 	var s := staff
 	close()
@@ -1482,7 +1499,7 @@ func _show_tab(s: Staff) -> void:
 		_tab_label.add_theme_font_size_override("font_size", 18)
 		_tab_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 		_tab_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		_tab_label.custom_minimum_size = Vector2(300, 0)
+		_tab_label.custom_minimum_size = Vector2(380, 0)
 		_tab.add_child(_tab_label)
 		_tab.gui_input.connect(func(e: InputEvent):
 			if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and _tab_staff:
@@ -1539,10 +1556,11 @@ func _refresh_tab() -> void:
 	var sp := _speech_of(s)
 	if sp and String(sp.text) != "":
 		said = ": " + String(sp.text)
-	_tab_label.text = "◂ %s %s%s" % [s.staff_name, state, said]
+	_tab_label.text = "◂ %s %s%s" % [s.staff_name, state, said if said != "" else ("  running · click to open" if s.is_running() else "  · click to open")]
 	var vs := get_viewport_rect().size
 	_tab.reset_size()
 	_tab.position = Vector2(vs.x - _tab.size.x, vs.y * 0.42)
+	_tab.move_to_front()
 
 
 func _update_tab(delta: float) -> void:

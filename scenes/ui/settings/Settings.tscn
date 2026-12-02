@@ -103,6 +103,17 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "On"
 
+[node name="HideOnRunLabel" type="Label" parent="Panel/VBox/Grid"]
+layout_mode = 2
+tooltip_text = "Run folds the code editor into a tab on the right, so you can watch your staff and their thought bubbles. Click the tab to open it again."
+mouse_filter = 1
+text = "Hide Editor on Run"
+
+[node name="HideOnRunCheck" type="CheckBox" parent="Panel/VBox/Grid"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "On"
+
 [node name="CodeSizeLabel" type="Label" parent="Panel/VBox/Grid"]
 layout_mode = 2
 text = "Code Text Size"
