@@ -37,6 +37,13 @@ func _ready() -> void:
 		var first := not seen.has(key)
 		seen[key] = true
 		var until := String(st.get("until", ""))
+		if guide._step_done:
+			# Task done: Chef Miso waits for Space / Next.
+			if int(st.get("qn", -1)) == 0 and st.has("quest_index"):
+				await shot("t02d_quest_done_wait_next")
+			guide._advance()
+			await wait(0.3)
+			continue
 		if until == "":
 			if first:
 				await wait(1.2)
@@ -108,7 +115,7 @@ func _ready() -> void:
 					pp.code_edit.text = code
 					pp._on_run_pressed()
 					var w := 0.0
-					while guide.current_step().get("until", "") == until and w < 60.0:
+					while not guide._step_done and w < 60.0:
 						await wait(0.5)
 						w += 0.5
 					print("quest ", k + 1, " ", q.topic, " done=", w < 60.0, " in ", w, "s")

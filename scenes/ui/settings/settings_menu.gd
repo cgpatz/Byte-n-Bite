@@ -38,6 +38,7 @@ func _ready() -> void:
 	code_size_slider.value_changed.connect(_on_code_size_changed)
 	back_button.pressed.connect(close)
 
+	_add_opacity_row()
 	_add_value_labels()
 	_bigger_checkbox()
 	_update_fullscreen_text()
@@ -51,6 +52,42 @@ var _value_labels := {}
 
 ## Puts a "%" value after each volume slider (like Code Text Size has), so all
 ## four rows read the same way and the sliders share one width and left edge.
+## Editor Opacity (the button left the editor header in the soft UI): how much
+## of the kitchen shows through the code editor. 100% = solid.
+func _add_opacity_row() -> void:
+	var grid := code_size_slider.get_parent().get_parent()
+	if grid == null or grid.get_node_or_null("OpacityLabel"):
+		return
+	var at := code_size_slider.get_parent().get_index() + 1
+	var l := Label.new()
+	l.name = "OpacityLabel"
+	l.text = "Editor Opacity"
+	grid.add_child(l)
+	grid.move_child(l, at)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 16)
+	grid.add_child(row)
+	grid.move_child(row, at + 1)
+	var sl := HSlider.new()
+	sl.min_value = 0.3
+	sl.max_value = 1.0
+	sl.step = 0.05
+	sl.value = SettingsManager.code_opacity
+	sl.custom_minimum_size = code_size_slider.custom_minimum_size
+	sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(sl)
+	var v := Label.new()
+	v.custom_minimum_size = code_size_value.custom_minimum_size
+	v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	v.text = "%d%%" % roundi(sl.value * 100)
+	row.add_child(v)
+	sl.value_changed.connect(func(x: float):
+		SettingsManager.code_opacity = x
+		v.text = "%d%%" % roundi(x * 100)
+		SettingsManager.changed.emit())
+
+
 func _add_value_labels() -> void:
 	var w := code_size_slider.custom_minimum_size.x
 	for sl: HSlider in [master_slider, music_slider, sfx_slider]:

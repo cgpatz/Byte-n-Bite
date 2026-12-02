@@ -704,6 +704,31 @@ func set_admin_badge(on: bool) -> void:
 	var badge := get_node_or_null("AdminBadge") as Label
 	if badge:
 		badge.visible = on
+		if on:
+			# A red pill at the top centre (the rail and quest card cover the old
+			# top-left spot), clickable for browsers that keep F10.
+			var sb := StyleBoxFlat.new()
+			sb.bg_color = Color("b8322b")
+			sb.set_corner_radius_all(20)
+			sb.content_margin_left = 18
+			sb.content_margin_right = 18
+			sb.content_margin_top = 6
+			sb.content_margin_bottom = 8
+			badge.add_theme_stylebox_override("normal", sb)
+			badge.add_theme_color_override("font_color", Color("fff3ea"))
+			badge.add_theme_font_size_override("font_size", 18)
+			badge.text = "ADMIN RUN  ·  F10 or click for the admin panel"
+			badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			badge.autowrap_mode = TextServer.AUTOWRAP_OFF
+			badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			badge.custom_minimum_size = Vector2.ZERO
+			badge.set_anchors_preset(Control.PRESET_CENTER_TOP)
+			var want := badge.get_combined_minimum_size()
+			badge.offset_left = -want.x / 2.0
+			badge.offset_right = want.x / 2.0
+			badge.offset_top = 16
+			badge.offset_bottom = 16 + want.y
+			badge.move_to_front()
 		# Clickable too: some browsers keep F10 for themselves (tester web build).
 		if on and not badge.gui_input.is_connected(_on_admin_badge_input):
 			badge.mouse_filter = Control.MOUSE_FILTER_STOP

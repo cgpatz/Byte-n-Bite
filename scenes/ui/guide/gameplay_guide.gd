@@ -30,6 +30,9 @@ var _steps: Array = []
 var _i := -1
 var _level := 0
 var _waiting_click := false
+## The current step's task is done; Chef Miso waits for Space / Next so the
+## player can finish reading before the next line replaces this one.
+var _step_done := false
 var _ran := false
 var _zoom_before := 0
 var _win_before := Transform2D()
@@ -148,6 +151,7 @@ func _next_step() -> void:
 		_step_label.text = ""  # tour lines: no "3 / 28" counter (it made the tutorial look long)
 	_point = st.get("point", "")
 	_waiting_click = not st.has("until")
+	_step_done = false
 	# Quests and demos need the code in view: open the editor if Run folded it.
 	if (st.has("quest_index") or st.has("demo")) and not game.programming_panel.visible:
 		var s0: Node = game.programming_panel.staff
@@ -237,6 +241,43 @@ func _next_step() -> void:
 		_more.text = "Watch the yellow line"
 	elif _next_btn:
 		_next_btn.text = "Next ▸"
+
+
+## The step's task is done (walked, opened the editor, demo over, quest
+## passed): don't jump ahead. Say so, and wait for Space or Next.
+func _finish_task(st: Dictionary) -> void:
+	_step_done = true
+	_waiting_click = true
+	# Space should press Next, not type into the code editor or a field.
+	var focus := _root.get_viewport().gui_get_focus_owner()
+	if focus is TextEdit or focus is LineEdit:
+		focus.release_focus()
+	if _next_btn:
+		_next_btn.visible = true
+		_next_btn.text = "Next ▸"
+		_pop(_next_btn)
+	if _ex_btn:
+		_ex_btn.visible = false
+	if _move_box:
+		_move_box.visible = false
+	var what := "Quest done!" if st.has("quest_index") else ("Demo over." if st.has("demo") else "Done!")
+	_more.text = "✔ %s  Space or Next to continue" % what
+	if st.has("quest_index"):
+		# Put the "done" right under the text the player was reading.
+		_type_keep(_text.text + "\n[color=#9fd98a][b]✔ %s[/b][/color] Press [b]Space[/b] or [b]Next[/b] when you're ready." % what)
+	Sfx.play("pop", -4.0)
+
+
+## Like _type, but without retyping what is already on screen.
+func _type_keep(bbcode: String) -> void:
+	var shown := _text.get_total_character_count()
+	_text.text = bbcode
+	if _type_tween:
+		_type_tween.kill()
+	var n := maxi(1, _text.get_total_character_count())
+	_text.visible_ratio = float(shown) / n
+	_type_tween = create_tween()
+	_type_tween.tween_property(_text, "visible_ratio", 1.0, 0.4)
 
 
 ## Index of the last coding-quest step (-1 if none).
@@ -490,9 +531,8 @@ func _process(delta: float) -> void:
 		return
 	_time += delta
 	var st: Dictionary = _steps[_i]
-	if st.has("until") and _met(st.until):
-		_next_step()
-		return
+	if st.has("until") and not _step_done and _met(st.until):
+		_finish_task(st)
 	_check_stuck()
 	_place_box()
 	_place_example()
