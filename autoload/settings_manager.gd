@@ -72,6 +72,10 @@ func load_settings() -> void:
 	orders_open = bool(cfg.get_value("view", "orders_open", orders_open))
 	# Compact UI (v2): smaller code editor and windows. Old saved sizes and the
 	# old default code font size are reset once.
+	# Soft UI (Nov 30): the code editor is a drawer on the right; old window spots reset once.
+	if not cfg.get_value("editor", "soft_ui", false):
+		code_window = Rect2()
+		windows = {}
 	if not cfg.get_value("editor", "compact_ui", false):
 		if code_font_size == 20:
 			code_font_size = 16
@@ -94,6 +98,7 @@ func save_settings() -> void:
 	cfg.set_value("view", "quest_collapsed", quest_collapsed)
 	cfg.set_value("view", "orders_open", orders_open)
 	cfg.set_value("editor", "compact_ui", true)
+	cfg.set_value("editor", "soft_ui", true)
 	cfg.save(PATH)
 
 

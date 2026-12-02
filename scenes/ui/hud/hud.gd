@@ -15,6 +15,8 @@ const UI_ICON_SCALE := 2
 signal window_requested(which: String)
 ## Quest Log > Fix the Bug: the player picked a bug quest to try.
 signal bug_quest_requested(id: String)
+## Quest Log > Replay: try a finished Chef Miso quest again (practice).
+signal replay_requested(k: int)
 const BugQuests := preload("res://data/help/bug_quests.gd")
 
 var _toast_tween: Tween
@@ -68,59 +70,42 @@ func _build_player_level() -> void:
 	row.add_child(col)
 	_exp_bar = ProgressBar.new()
 	_exp_bar.name = "ExpBar"
-	_exp_bar.custom_minimum_size = Vector2(170, 20)
+	_exp_bar.custom_minimum_size = Vector2(72, 8)
 	_exp_bar.show_percentage = false
 	var bg := StyleBoxFlat.new()
-	bg.bg_color = Color(0.2, 0.15, 0.12)
-	bg.set_corner_radius_all(10)
-	bg.set_border_width_all(3)
-	bg.border_color = Paper.INK
+	bg.bg_color = Color(Paper.INK, 0.15)
+	bg.set_corner_radius_all(4)
 	var fill := StyleBoxFlat.new()
-	fill.bg_color = Color(0.42, 0.72, 0.33)
-	fill.set_corner_radius_all(8)
+	fill.bg_color = Paper.GOLD
+	fill.set_corner_radius_all(4)
 	_exp_bar.add_theme_stylebox_override("background", bg)
 	_exp_bar.add_theme_stylebox_override("fill", fill)
 	col.add_child(_exp_bar)
-	_player_label = Paper.label("", 15, Paper.INK_SOFT)
+	_player_label = Paper.label("", 13, Paper.INK_SOFT)
+	_player_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_player_label.name = "PlayerLevelLabel"
 	col.add_child(_player_label)
 
 
-## Top bar (Paper Notebook): coin + coins, house + "Lv 1 · Tiny Stall",
-## manager + EXP bar, on a taped paper strip.
+## The old top bar is gone: coins, restaurant level and the manager's EXP
+## sit at the top of the side rail (see _build_buttons).
 func _style_top_bar() -> void:
-	var plank := money_label.get_parent().get_parent() as PanelContainer
-	plank.theme_type_variation = &""
-	plank.add_theme_stylebox_override("panel", Paper.panel(Vector4(24, 30, 32, 14)))
-	var row := money_label.get_parent() as HBoxContainer
-	row.add_theme_constant_override("separation", 12)
-	money_label.add_theme_font_size_override("font_size", 32)
-	money_label.add_theme_color_override("font_color", Paper.RED)
+	var plank := get_node_or_null("StatsPlank") as Control
+	if plank:
+		plank.hide()
+	money_label.add_theme_font_size_override("font_size", 20)
+	money_label.add_theme_color_override("font_color", Paper.GOLD)
 	money_label.add_theme_constant_override("outline_size", 0)
 	money_label.add_theme_font_override("font", Art.bold_font())
-	money_label.custom_minimum_size.x = 70
-	level_label.add_theme_font_size_override("font_size", 24)
-	level_label.add_theme_color_override("font_color", Paper.INK)
+	money_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	money_label.custom_minimum_size.x = 0
+	level_label.add_theme_font_size_override("font_size", 13)
+	level_label.add_theme_color_override("font_color", Paper.INK_SOFT)
 	level_label.add_theme_constant_override("outline_size", 0)
-	level_label.add_theme_font_override("font", Art.bold_font())
-	var coin := Paper.icon("coin")
-	row.add_child(coin)
-	row.move_child(coin, money_label.get_index())
-	var sep1 := _ink_sep()
-	row.add_child(sep1)
-	row.move_child(sep1, level_label.get_index())
-	var house := Paper.icon("house")
-	row.add_child(house)
-	row.move_child(house, level_label.get_index())
-	var exp_col := row.get_node("ExpColumn")
-	var sep2 := _ink_sep()
-	row.add_child(sep2)
-	row.move_child(sep2, exp_col.get_index())
-	var mgr := Paper.icon("manager")
-	row.add_child(mgr)
-	row.move_child(mgr, exp_col.get_index())
-	plank.reset_size()
-	plank.position = Vector2(16, 12)
+	level_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	level_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	level_label.custom_minimum_size.x = 80
+	_place_rail.call_deferred()
 
 
 func _ink_sep() -> ColorRect:
@@ -132,48 +117,97 @@ func _ink_sep() -> ColorRect:
 	return c
 
 
-## Icon buttons in the top-right corner (no text): Market, Lessons, Recipes,
-## Library, Stats, Pause. Each has a tooltip and a small key badge.
+## Side rail (left edge, floating): coins + restaurant level + manager EXP on
+## top, then one labelled icon button per window. Esc / keys still work.
+##   [window key, icon, key, label, tooltip]
 const WINDOW_BUTTONS := [
-	["market", "market", "M", "Market: go to the Night Market to buy ingredients"],
-	["tutorial", "lessons", "T", "Lessons: Chef Miso's C lessons and Kitchen Functions"],
-	["recipe_book", "recipes", "R", "Recipe Book: dishes and their ingredients"],
-	["library", "library", "L", "Library: your reusable functions"],
-	["stats", "stats", "Tab", "Stats: your progress and staff"],
-	["pause", "pause", "Esc", "Pause menu"],
+	["quests", "chef", "G", "Quests", "Quests: Chef Miso's quests, goals and challenges"],
+	["tutorial", "lessons", "T", "Lessons", "Lessons: Chef Miso's C lessons and Kitchen Functions"],
+	["recipe_book", "recipes", "R", "Recipes", "Recipe Book: dishes and their ingredients"],
+	["library", "library", "L", "Library", "Library: your reusable functions"],
+	["market", "market", "M", "Market", "Market: go to the Night Market to buy ingredients"],
+	["stats", "stats", "Tab", "Stats", "Stats: your progress and staff"],
+	["pause", "pause", "Esc", "Menu", "Menu (pause, settings, save)"],
 ]
+const RAIL_X := 16.0
+const RAIL_W := 104.0
 
 
 ## HUD icon buttons by window key (the gameplay guide points at them).
 var window_buttons := {}
+var _rail: PanelContainer
 
 
-## Rounded paper icon buttons (84 x 80), each with a key chip under it.
 func _build_buttons() -> void:
-	var row := HBoxContainer.new()
-	row.name = "WindowButtons"
-	row.add_theme_constant_override("separation", 8)
-	row.alignment = BoxContainer.ALIGNMENT_END
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(row)
+	_rail = PanelContainer.new()
+	_rail.name = "WindowButtons"
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Paper.PANEL
+	sb.set_corner_radius_all(28)
+	sb.content_margin_left = 10
+	sb.content_margin_right = 10
+	sb.content_margin_top = 16
+	sb.content_margin_bottom = 16
+	sb.shadow_color = Color(0, 0, 0, 0.3)
+	sb.shadow_size = 8
+	sb.shadow_offset = Vector2(0, 4)
+	_rail.add_theme_stylebox_override("panel", sb)
+	_rail.custom_minimum_size.x = RAIL_W
+	_rail.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(_rail)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 8)
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	_rail.add_child(col)
+	# Status: coin + coins, restaurant level, manager EXP.
+	var coin := Paper.icon("coin")
+	coin.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	col.add_child(coin)
+	money_label.reparent(col)
+	level_label.reparent(col)
+	var exp_col := get_node_or_null("StatsPlank/StatsRow/ExpColumn")
+	if exp_col:
+		exp_col.reparent(col)
+		(exp_col as Control).size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var sep := ColorRect.new()
+	sep.color = Color(Paper.INK, 0.18)
+	sep.custom_minimum_size = Vector2(64, 2)
+	sep.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	sep.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(sep)
 	for spec in WINDOW_BUTTONS:
-		var col := VBoxContainer.new()
-		col.add_theme_constant_override("separation", -6)
-		col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		row.add_child(col)
-		var b := Paper.icon_button(spec[1], spec[0] == "market")
-		b.tooltip_text = "%s  (%s)" % [spec[3], spec[2]]
-		b.pressed.connect(func(): window_requested.emit(spec[0]))
-		col.add_child(b)
-		var chip := Paper.key_chip(spec[2], 14)
-		chip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		col.add_child(chip)
+		var item := VBoxContainer.new()
+		item.add_theme_constant_override("separation", 2)
+		item.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if spec[0] == "pause":
+			var gap := Control.new()
+			gap.custom_minimum_size.y = 6
+			col.add_child(gap)
+		col.add_child(item)
+		var b := Paper.icon_button(spec[1], false)
+		b.tooltip_text = "%s  (%s)" % [spec[4], spec[2]]
+		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		if spec[0] == "quests":
+			b.pressed.connect(toggle_goals)
+		else:
+			b.pressed.connect(func(): window_requested.emit(spec[0]))
+		item.add_child(b)
+		var l := Paper.label(spec[3], 14, Paper.INK, true)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		item.add_child(l)
 		window_buttons[spec[0]] = b
 		if spec[0] == "market":
 			_market_button = b
-	row.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 12)
-	row.offset_top = 10
-	row.offset_bottom = row.offset_top + row.get_combined_minimum_size().y
+	resized.connect(_place_rail)
+
+
+func _place_rail() -> void:
+	if _rail == null:
+		return
+	_rail.reset_size()
+	var vs := get_viewport_rect().size
+	_rail.position = Vector2(RAIL_X, maxf(12.0, (vs.y - _rail.size.y) / 2.0))
 
 
 ## Puts assets/ui/hud/<key>.png in front of a HUD item, if that file exists.
@@ -198,12 +232,12 @@ func _on_player_exp_changed(level: int, exp_now: int, needed: int) -> void:
 		_exp_bar.max_value = 1
 		_exp_bar.value = 1
 		_exp_bar.tooltip_text = "Manager Lv %d: max level!" % level
-		_player_label.text = "Lv %d   MAX" % level
+		_player_label.text = "Mgr Lv %d · MAX" % level
 	else:
 		_exp_bar.max_value = needed
 		_exp_bar.value = exp_now
 		_exp_bar.tooltip_text = "Manager Lv %d: EXP %d / %d" % [level, exp_now, needed]
-		_player_label.text = "Lv %d   %d/%d EXP" % [level, exp_now, needed]
+		_player_label.text = "Mgr Lv %d" % level
 
 
 func _on_money_changed(amount: int) -> void:
@@ -226,10 +260,10 @@ func _on_level_changed(level: int) -> void:
 const MisoQuests := preload("res://data/help/miso_quests.gd")
 const QL_W := 412.0  # the quest card width (460) minus the paper panel padding
 # Paper Notebook colours: dark ink on cream paper.
-const QL_INK := Color("3a2a1e")
-const QL_SOFT := Color("6b5442")
-const QL_GOLD := Color("e0a63a")
-const QL_GREEN := Color("4f8a3a")
+const QL_INK := Paper.INK
+const QL_SOFT := Paper.INK_SOFT
+const QL_GOLD := Paper.GOLD
+const QL_GREEN := Paper.GREEN
 var _ql_body: VBoxContainer
 var _ql_scroll: ScrollContainer
 var _ql_example: PopupPanel
@@ -334,7 +368,7 @@ func _refresh_challenges() -> void:
 	_goals.visible = any and not _tour_mode
 	_refresh_quest_card()
 	if _qcard:
-		_qcard.visible = not _tour_mode
+		_qcard.visible = not _tour_mode and not GameState.practice_mode
 	if not any:
 		return
 	for c in _ql_body.get_children():
@@ -342,9 +376,30 @@ func _refresh_challenges() -> void:
 	_chal_label.text = "[right][color=#6b5442]Lv %d · %s[/color][/right]" % [lv, GameState.level_data().display_name]
 	var miso_left := quests.size() - GameState.miso_progress(lv)
 	var unlocked: bool = GameState.miso_done(lv)
-	# 1) Chef Miso quest
+	# 1) Chef Miso quest (+ finished ones to replay, + what I learned)
 	if not quests.is_empty():
 		_ql_body.add_child(_ql_miso_card(lv, quests))
+		var k_done: int = GameState.miso_progress(lv)
+		if k_done > 0:
+			var secr := _ql_section("Replay a quest", "%d done" % mini(k_done, quests.size()), Color(0.98, 0.78, 0.35))
+			for i in mini(k_done, quests.size()):
+				var row := HBoxContainer.new()
+				row.add_theme_constant_override("separation", 6)
+				row.add_child(_ql_line("[color=#336f24]☑[/color] %s" % quests[i].topic, 14))
+				var rb := Paper.button("↻ Replay", false, 14)
+				rb.custom_minimum_size = Vector2(96, 32)
+				rb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+				rb.focus_mode = Control.FOCUS_NONE
+				rb.tooltip_text = "Try this quest again (practice: no coins; your program comes back after)"
+				var qi: int = i
+				rb.pressed.connect(func(): replay_requested.emit(qi))
+				row.add_child(rb)
+				secr.add_child(row)
+			var learned: Array = []
+			for i in quests.size():
+				learned.append(("[color=#336f24]✓ %s[/color]" if i < k_done else "[color=#6b5442]%s[/color]") % quests[i].topic)
+			secr.add_child(_ql_line("[b]What I learned:[/b] " + "  ·  ".join(learned), 14))
+			_ql_body.add_child(secr.get_parent())
 	# 2) Level Challenge
 	if not chals.is_empty():
 		var cl: int = GameState.challenges_left(lv).size()
@@ -404,7 +459,7 @@ func _refresh_challenges() -> void:
 	var open: bool = SettingsManager.goals_open
 	var left: int = GameState.goals_left(lv).size() + GameState.challenges_left(lv).size() + miso_left
 	_goals_tab.text = "%s Quests  ·  %d left" % ["◂" if open else "▸", left]
-	_goals.visible = open and not _tour_mode
+	_goals.visible = open and not _tour_mode and not GameState.practice_mode
 	_ql_layout.call_deferred()
 
 
@@ -435,17 +490,14 @@ func _ql_layout() -> void:
 func _ql_section(title: String, count: String, accent: Color) -> VBoxContainer:
 	var card := PanelContainer.new()
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(1, 0.98, 0.92, 0.92)
-	sb.border_color = accent.darkened(0.3)
-	sb.border_width_left = 5
-	sb.border_width_top = 1
-	sb.border_width_right = 1
-	sb.border_width_bottom = 1
-	sb.set_corner_radius_all(6)
-	sb.content_margin_left = 10
-	sb.content_margin_right = 8
-	sb.content_margin_top = 6
-	sb.content_margin_bottom = 8
+	sb.bg_color = Color(Paper.INK, 0.07)
+	sb.border_color = accent
+	sb.border_width_left = 4
+	sb.set_corner_radius_all(12)
+	sb.content_margin_left = 14
+	sb.content_margin_right = 12
+	sb.content_margin_top = 10
+	sb.content_margin_bottom = 12
 	card.add_theme_stylebox_override("panel", sb)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 4)
@@ -456,7 +508,7 @@ func _ql_section(title: String, count: String, accent: Color) -> VBoxContainer:
 	l.text = title
 	l.add_theme_font_override("font", Art.bold_font())
 	l.add_theme_font_size_override("font_size", 16)
-	l.add_theme_color_override("font_color", accent.darkened(0.45))
+	l.add_theme_color_override("font_color", accent.lightened(0.15))
 	l.add_theme_constant_override("outline_size", 0)
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(l)
@@ -504,7 +556,7 @@ func _ql_miso_card(lv: int, quests: Array) -> Control:
 	for n in quests.size():
 		var d := ColorRect.new()
 		d.custom_minimum_size = Vector2(maxf(8.0, (QL_W - 60.0) / quests.size() - 4.0), 6)
-		d.color = QL_GREEN if n < k else (QL_GOLD if n == k else Color(0.23, 0.16, 0.12, 0.15))
+		d.color = QL_GREEN if n < k else (QL_GOLD if n == k else Color(Paper.INK, 0.15))
 		d.tooltip_text = quests[n].topic
 		pips.add_child(d)
 	v.add_child(pips)
@@ -527,10 +579,8 @@ func _ql_show_example(q: Dictionary, from: Control) -> void:
 	if _ql_example == null:
 		_ql_example = PopupPanel.new()
 		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color("2b211b")
-		sb.border_color = Paper.INK
-		sb.set_border_width_all(3)
-		sb.set_corner_radius_all(8)
+		sb.bg_color = Color("1f1510")
+		sb.set_corner_radius_all(14)
 		sb.content_margin_left = 14
 		sb.content_margin_right = 14
 		sb.content_margin_top = 10
@@ -572,7 +622,7 @@ func _ql_line(bbcode: String, fs: int) -> RichTextLabel:
 	r.add_theme_color_override("default_color", QL_INK)
 	r.add_theme_constant_override("outline_size", 0)
 	r.mouse_filter = Control.MOUSE_FILTER_PASS
-	r.text = bbcode
+	r.text = Paper.ink_bb(bbcode)  # data BBCode uses paper-ink colours: lighten them
 	return r
 
 
@@ -599,7 +649,7 @@ func _ql_goal(title: String, have: int, total: int, done: bool) -> Control:
 	bar.show_percentage = false
 	bar.custom_minimum_size = Vector2(0, 6)
 	var bg := StyleBoxFlat.new()
-	bg.bg_color = Color(0.23, 0.16, 0.12, 0.15)
+	bg.bg_color = Color(Paper.INK, 0.15)
 	bg.set_corner_radius_all(3)
 	var fg := StyleBoxFlat.new()
 	fg.bg_color = QL_GREEN if done else Color("3f7fb0")
@@ -826,12 +876,10 @@ func notify(title: String, body: String, icon: Texture2D = null, accent := Color
 		old.queue_free()
 	var card := PanelContainer.new()
 	var st := StyleBoxFlat.new()
-	st.bg_color = Color(0.98, 0.94, 0.86)
+	st.bg_color = Paper.PANEL
 	st.border_color = accent
-	st.border_width_left = 10
-	st.border_width_top = 3
-	st.border_width_right = 3
-	st.border_width_bottom = 3
+	st.border_width_left = 6
+	st.set_corner_radius_all(16)
 	st.content_margin_left = 16
 	st.content_margin_right = 16
 	st.content_margin_top = 10
@@ -865,14 +913,14 @@ func notify(title: String, body: String, icon: Texture2D = null, accent := Color
 	t.text = title
 	t.add_theme_font_override("font", Art.bold_font())
 	t.add_theme_font_size_override("font_size", 24)
-	t.add_theme_color_override("font_color", accent.darkened(0.25))
+	t.add_theme_color_override("font_color", accent.lightened(0.2))
 	t.add_theme_constant_override("outline_size", 0)
 	col.add_child(t)
 	var b := Label.new()
 	b.text = body
 	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	b.add_theme_font_size_override("font_size", 18)
-	b.add_theme_color_override("font_color", Art.INK)
+	b.add_theme_color_override("font_color", Paper.INK)
 	b.add_theme_constant_override("outline_size", 0)
 	col.add_child(b)
 	_notes.add_child(card)
@@ -940,16 +988,14 @@ func _build_order_board() -> void:
 	add_child(_board)
 	var tab := PanelContainer.new()
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Paper.FACE_HOVER
-	sb.border_color = Paper.INK
-	sb.set_border_width_all(3)
-	sb.set_corner_radius_all(10)
-	sb.content_margin_left = 16
-	sb.content_margin_right = 8
-	sb.content_margin_top = 0
-	sb.content_margin_bottom = 2
-	sb.shadow_color = Color(0, 0, 0, 0.2)
-	sb.shadow_size = 3
+	sb.bg_color = Paper.PANEL
+	sb.set_corner_radius_all(24)
+	sb.content_margin_left = 18
+	sb.content_margin_right = 10
+	sb.content_margin_top = 4
+	sb.content_margin_bottom = 6
+	sb.shadow_color = Color(0, 0, 0, 0.3)
+	sb.shadow_size = 6
 	tab.add_theme_stylebox_override("panel", sb)
 	tab.size_flags_horizontal = Control.SIZE_SHRINK_END
 	tab.tooltip_text = "Orders waiting, oldest first. Badge = table number (# = ticket posted with post_order()); ? = order not taken yet. The bar is the customer's patience."
@@ -980,8 +1026,7 @@ func _build_order_board() -> void:
 
 
 func _place_board() -> void:
-	var row: Control = get_node_or_null("WindowButtons")
-	var top: float = (row.position.y + row.size.y + 8.0) if row else 120.0
+	var top := 16.0  # top right: the window buttons now live in the left rail
 	_board.reset_size()
 	var w: float = maxf(_board.get_combined_minimum_size().x, TICKET.x * 5 + 40)
 	_board.position = Vector2(get_viewport_rect().size.x - w - 14.0, top)
@@ -1033,6 +1078,12 @@ func refresh_orders() -> void:
 			fill.bg_color = Color(0.42, 0.72, 0.33) if left > 0.5 else (Color(0.93, 0.76, 0.2) if left > 0.25 else Color(0.84, 0.27, 0.22))
 
 
+## Order tickets stay little cream paper slips (things in the world), so their
+## text is dark.
+const TICKET_INK := Color("3a2a1e")
+const TICKET_SOFT := Color("6b5442")
+
+
 func _order_tile(o: Dictionary) -> Control:
 	var holder := Control.new()
 	holder.custom_minimum_size = TICKET + Vector2(10, 12)
@@ -1044,7 +1095,7 @@ func _order_tile(o: Dictionary) -> Control:
 	var busy: bool = o.claimed_by != null or o.serving != null
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(1, 0.97, 0.88) if (o.taken or o.posted) else Color(0.88, 0.84, 0.78)
-	sb.border_color = Color(0.32, 0.6, 0.26) if busy else Paper.INK
+	sb.border_color = Color(0.32, 0.6, 0.26) if busy else TICKET_INK
 	sb.set_border_width_all(4 if busy else 3)
 	sb.set_corner_radius_all(8)
 	sb.content_margin_left = 5
@@ -1071,20 +1122,20 @@ func _order_tile(o: Dictionary) -> Control:
 		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		v.add_child(ic)
 		var left_n := int(o.get("left", 1))
-		var nm := Paper.label(Kitchen.title_of(o.dish) + (" ×%d" % left_n if left_n > 1 else ""), 15, Paper.INK, true)
+		var nm := Paper.label(Kitchen.title_of(o.dish) + (" ×%d" % left_n if left_n > 1 else ""), 15, TICKET_INK, true)
 		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		nm.clip_text = true
 		nm.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		v.add_child(nm)
 		holder.tooltip_text = "%s%s%s%s" % [Kitchen.title_of(o.dish), "  ×%d plates left (of %d)" % [left_n, int(o.get("qty", 1))] if int(o.get("qty", 1)) > 1 else "", "  (ticket #%d)" % o.ticket if o.posted else "", "  · being made" if busy else ""]
 	else:
-		var q := Paper.label("?", 36, Paper.INK_SOFT, true)
+		var q := Paper.label("?", 36, TICKET_SOFT, true)
 		q.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		q.custom_minimum_size.y = 44
 		q.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		v.add_child(q)
 		# Say what the "?" means right on the ticket (not only in the tooltip).
-		var hint := Paper.label("take_order()", 14, Paper.INK, false)
+		var hint := Paper.label("take_order()", 14, TICKET_INK, false)
 		hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		hint.clip_text = true
 		v.add_child(hint)
@@ -1100,7 +1151,7 @@ func _order_tile(o: Dictionary) -> Control:
 	bg.bg_color = Color(0.3, 0.24, 0.2)
 	bg.set_corner_radius_all(7)
 	bg.set_border_width_all(2)
-	bg.border_color = Paper.INK
+	bg.border_color = TICKET_INK
 	var fill := StyleBoxFlat.new()
 	fill.bg_color = Color(0.42, 0.72, 0.33)
 	fill.set_corner_radius_all(6)
@@ -1123,9 +1174,9 @@ func _order_tile(o: Dictionary) -> Control:
 			badge_text = "Bar"  # counter seat (was "S", which nobody could read)
 	var badge := PanelContainer.new()
 	var bsb := StyleBoxFlat.new()
-	bsb.bg_color = Paper.RED
-	bsb.border_color = Paper.INK
-	bsb.set_border_width_all(3)
+	bsb.bg_color = Color("b8322b")
+	bsb.border_color = TICKET_INK
+	bsb.set_border_width_all(2)
 	bsb.set_corner_radius_all(22)
 	bsb.content_margin_left = 10
 	bsb.content_margin_right = 10
@@ -1189,7 +1240,7 @@ func on_zoom_changed(step: int) -> void:
 var _qcard: PanelContainer
 var _qc_v: VBoxContainer
 const SEG_DONE := Color(0.42, 0.66, 0.33)
-const SEG_TODO := Color(0.85, 0.78, 0.62)
+const SEG_TODO := Color(0.965, 0.925, 0.843, 0.15)
 
 
 func _build_quest_card() -> void:
@@ -1249,12 +1300,12 @@ func _refresh_quest_card() -> void:
 		row.add_theme_constant_override("separation", 10)
 		_qc_v.add_child(row)
 		row.add_child(Paper.icon("chef"))
-		var l := Paper.label("Quest %d/%d · %s" % [mini(k + 1, n), n, title] if n > 0 else title, 20, Paper.RED, true)
+		var l := Paper.label("Quest %d/%d · %s" % [mini(k + 1, n), n, title] if n > 0 else title, 20, Paper.INK, true)
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		l.clip_text = true
 		row.add_child(l)
-		var open_b := Paper.button("Show ▾", true, 17)
+		var open_b := Paper.button("Show ▾", false, 17)
 		open_b.tooltip_text = "Show the quest card"
 		open_b.custom_minimum_size = Vector2(104, 44)
 		open_b.pressed.connect(_toggle_quest_card)
@@ -1263,15 +1314,8 @@ func _refresh_quest_card() -> void:
 		var head := HBoxContainer.new()
 		_qc_v.add_child(head)
 		var tab := PanelContainer.new()
-		var tsb := StyleBoxFlat.new()
-		tsb.bg_color = Paper.RED
-		tsb.set_corner_radius_all(8)
-		tsb.content_margin_left = 14
-		tsb.content_margin_right = 14
-		tsb.content_margin_top = 2
-		tsb.content_margin_bottom = 4
-		tab.add_theme_stylebox_override("panel", tsb)
-		tab.add_child(Paper.label(tab_text, 17, Color(1, 0.96, 0.9), true))
+		tab.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+		tab.add_child(Paper.label(tab_text + "  ·  CHEF MISO", 15, Paper.GOLD, true))
 		tab.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		head.add_child(tab)
 		var sp := Control.new()
@@ -1292,10 +1336,10 @@ func _refresh_quest_card() -> void:
 		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		col.add_theme_constant_override("separation", 2)
 		row2.add_child(col)
-		var tl := Paper.label(title, 26, SEG_DONE.darkened(0.2) if done_all else Paper.RED, true)
+		var tl := Paper.label(title, 24, Paper.GREEN if done_all else Paper.INK, true)
 		tl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		col.add_child(tl)
-		var tk := Paper.label(task, 18, Paper.INK)
+		var tk := Paper.label(task, 18, Paper.INK_SOFT)
 		tk.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		tk.custom_minimum_size.x = 340
 		col.add_child(tk)
@@ -1305,10 +1349,10 @@ func _refresh_quest_card() -> void:
 			_qc_v.add_child(segs)
 			for i in n:
 				var seg := Panel.new()
-				seg.custom_minimum_size = Vector2(0, 12)
+				seg.custom_minimum_size = Vector2(0, 8)
 				seg.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 				var ssb := StyleBoxFlat.new()
-				ssb.bg_color = SEG_DONE if i < k else (Paper.RED if i == k else SEG_TODO)
+				ssb.bg_color = SEG_DONE if i < k else (Paper.GOLD if i == k else SEG_TODO)
 				ssb.set_corner_radius_all(6)
 				seg.add_theme_stylebox_override("panel", ssb)
 				seg.tooltip_text = quests[i].topic
@@ -1322,7 +1366,7 @@ func _refresh_quest_card() -> void:
 			ex.custom_minimum_size.y = 52
 			ex.pressed.connect(_ql_show_example.bind(quests[k], ex))
 			btns.add_child(ex)
-		var all := Paper.button("Hide Quest Log ▴" if SettingsManager.goals_open else "Quest Log ▾", SettingsManager.goals_open, 18)
+		var all := Paper.button("Hide Quest Log ▴" if SettingsManager.goals_open else "Quest Log ▾", false, 18)
 		all.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		all.custom_minimum_size.y = 52
 		all.tooltip_text = "Quest Log: Level Challenge, goals and Mastery quests (G)"
@@ -1336,8 +1380,7 @@ func _refresh_quest_card() -> void:
 
 
 func _place_quest_card() -> void:
-	var plank := money_label.get_parent().get_parent() as Control
-	_qcard.position = Vector2(16, plank.position.y + plank.size.y + 10)
+	_qcard.position = Vector2(RAIL_X + RAIL_W + 16.0, 16.0)
 	_qcard.reset_size()
 	_ql_layout()
 
@@ -1430,3 +1473,50 @@ func _cols(a: String, b: String, w: int) -> String:
 
 func _upgrade_spot() -> String:
 	return game.upgrade_spot_name() if game and game.has_method("upgrade_spot_name") else "the chalkboard"
+
+
+
+# --- Practice kitchen banner (Lessons > Practice kitchen) ----------------------------
+
+var _practice_bar: PanelContainer
+
+
+## A paper banner at the top says clearly that this is practice; the quest
+## card and orders step aside while it's on.
+func set_practice(on: bool, on_leave: Callable) -> void:
+	if on and _practice_bar == null:
+		_practice_bar = PanelContainer.new()
+		_practice_bar.name = "PracticeBanner"
+		_practice_bar.add_theme_stylebox_override("panel", Paper.panel(Vector4(28, 30, 28, 14)))
+		_practice_bar.set_anchors_preset(Control.PRESET_CENTER_TOP)
+		add_child(_practice_bar)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 16)
+		_practice_bar.add_child(row)
+		row.add_child(Paper.icon("chef"))
+		var col := VBoxContainer.new()
+		col.add_theme_constant_override("separation", 0)
+		row.add_child(col)
+		col.add_child(Paper.label("PRACTICE KITCHEN", 22, Paper.RED, true))
+		col.add_child(Paper.label("No customers, no timer, free ingredients. Nothing here changes your restaurant.", 16, Paper.INK))
+		var back := Paper.button("Back to my restaurant", true, 18)
+		back.name = "LeavePractice"
+		back.custom_minimum_size = Vector2(0, 52)
+		back.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(back)
+	if _practice_bar:
+		_practice_bar.visible = on
+		var back_b: Button = _practice_bar.find_child("LeavePractice", true, false)
+		for c in back_b.pressed.get_connections():
+			back_b.pressed.disconnect(c.callable)
+		if on and on_leave.is_valid():
+			back_b.pressed.connect(on_leave)
+		_practice_bar.reset_size()
+		_practice_bar.position = Vector2(16, 120)  # left column (the quest card steps aside)
+		move_child(_practice_bar, get_child_count() - 1)
+	if _qcard:
+		_qcard.visible = not on and not _tour_mode
+	if _goals:
+		_goals.visible = not on and SettingsManager.goals_open and not _tour_mode
+	if _board:
+		_board.visible = not on

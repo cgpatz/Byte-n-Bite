@@ -3,9 +3,10 @@ extends Control
 ## Art is optional: drop files at the paths below and they're picked up
 ## automatically, or assign textures directly in the Inspector.
 
-const BACKGROUND_PATH := "res://assets/backgrounds/main_menu_bg_v8.png"
-## "Code Corner" background: 8 frames (4 × 2 sheet, 480×270 each), looped.
-const BG_SHEET_PATH := "res://assets/backgrounds/main_menu_bg_v8_sheet.png"
+const BACKGROUND_PATH := "res://assets/backgrounds/main_menu_bg_v9.png"
+## Animated background: a 4 × 2 sheet of 480×270 frames, looped. Empty = still
+## picture (the v9 background is still; the old animated one is main_menu_bg_v8_sheet.png).
+const BG_SHEET_PATH := ""
 const BG_SHEET_GRID := Vector2i(4, 2)
 const BG_FRAME_TIME := 0.22
 const PixelArt := preload("res://scenes/art/pixel_art.gd")
@@ -20,15 +21,16 @@ const NEW_GAME_SCENE := preload("res://scenes/ui/new_game/NewGame.tscn")
 @export_file("*.tscn") var game_scene := "res://scenes/game/Game.tscn"
 
 @onready var background: TextureRect = $Background
-@onready var logo: TextureRect = $MenuColumn/Logo
-@onready var logo_placeholder: Label = get_node_or_null("MenuColumn/Logo/LogoPlaceholder")
+@onready var logo: TextureRect = $Logo
+@onready var logo_placeholder: Label = get_node_or_null("Logo/LogoPlaceholder")
+@onready var save_info: Label = get_node_or_null("SaveInfo")
 ## Optional: delete the VersionLabel node if you don't want it on screen.
 @onready var version_label: Label = get_node_or_null("VersionLabel")
-@onready var start_button: Button = $MenuColumn/Buttons/StartButton
-@onready var new_game_button: Button = $MenuColumn/Buttons/NewGameButton
-@onready var load_game_button: Button = $MenuColumn/Buttons/LoadGameButton
-@onready var settings_button: Button = $MenuColumn/Buttons/SettingsButton
-@onready var exit_button: Button = $MenuColumn/Buttons/ExitButton
+@onready var start_button: Button = $ButtonBar/Buttons/StartButton
+@onready var new_game_button: Button = $ButtonBar/Buttons/NewGameButton
+@onready var load_game_button: Button = $ButtonBar/Buttons/LoadGameButton
+@onready var settings_button: Button = $ButtonBar/Buttons/SettingsButton
+@onready var exit_button: Button = $ButtonBar/Buttons/ExitButton
 @onready var admin_run_button: Button = $AdminRunButton
 
 
@@ -61,6 +63,18 @@ func _ready() -> void:
 
 func _refresh_buttons() -> void:
 	load_game_button.disabled = not SaveManager.has_any_save()
+	# Start continues the newest save: say which one under the bar.
+	var slot: int = SaveManager.most_recent_slot()
+	start_button.text = "▶  Continue" if slot != -1 else "▶  Start"
+	if save_info:
+		if slot == -1:
+			save_info.text = "No save yet: Start begins a new game"
+		else:
+			var m: Dictionary = SaveManager.read_meta(slot)
+			var lv := int(m.get("restaurant_level", 1))
+			var names: Array = preload("res://systems/c_interpreter/c_builtins.gd").LEVEL_NAMES
+			var lvn: String = names[clampi(lv - 1, 0, names.size() - 1)]
+			save_info.text = "Continue: %s · Restaurant Lv %d%s" % [str(m.get("game_name", "Save %d" % (slot + 1))), lv, (" · " + lvn) if lvn != "" else ""]
 	start_button.grab_focus()  # keyboard / controller navigation
 
 
@@ -74,33 +88,7 @@ func _load_optional_art() -> void:
 	if logo_placeholder:
 		logo_placeholder.visible = logo.texture == null
 
-	# Icons: start.png, new_game.png, load_game.png, settings.png, exit.png
-	var icons := {
-		start_button: "start", new_game_button: "new_game",
-		load_game_button: "load_game", settings_button: "settings", exit_button: "exit",
-	}
-	# Burger on the right end of the Start plank.
-	var burger_path := ICON_DIR + "burger.png"
-	if ResourceLoader.exists(burger_path) and start_button.get_node_or_null("Burger") == null:
-		var burger := TextureRect.new()
-		burger.name = "Burger"
-		burger.texture = load(burger_path)
-		burger.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var sz: Vector2 = burger.texture.get_size()
-		burger.anchor_left = 1.0
-		burger.anchor_right = 1.0
-		burger.anchor_top = 0.5
-		burger.anchor_bottom = 0.5
-		burger.offset_left = -sz.x - 28.0
-		burger.offset_right = -28.0
-		burger.offset_top = -sz.y / 2.0 - 4.0
-		burger.offset_bottom = sz.y / 2.0 - 4.0
-		start_button.add_child(burger)
-	for button: Button in icons:
-		if button.icon == null:
-			# The gold Start plank uses the dark play icon.
-			var keys: Array = ["start_dark", "start"] if button == start_button else [icons[button]]
-			PixelArt.button_icon(button, keys)
+	# The soft-look buttons are text only (no icons, no burger).
 
 
 # --- Animated background (sprite sheet) --------------------------------------
@@ -111,7 +99,7 @@ var _bg_time := 0.0
 
 
 func _start_background_animation() -> void:
-	if not ResourceLoader.exists(BG_SHEET_PATH):
+	if BG_SHEET_PATH == "" or not ResourceLoader.exists(BG_SHEET_PATH):
 		return
 	var sheet: Texture2D = load(BG_SHEET_PATH)
 	_bg_atlas = AtlasTexture.new()

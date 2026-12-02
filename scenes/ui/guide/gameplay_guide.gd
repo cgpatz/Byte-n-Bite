@@ -134,12 +134,16 @@ func _next_step() -> void:
 	# Leaving a demo early (Skip demo): stop it.
 	if _i >= 0 and _i < _steps.size() and _steps[_i].has("demo") and _demo_staff and _demo_staff.is_running():
 		_demo_staff.stop_program()
+	_close_quest_stats()
 	_i += 1
 	if _i >= _steps.size():
 		_end()
 		return
 	var st: Dictionary = _steps[_i]
-	_step_label.text = "%d / %d" % [_i + 1, _steps.size()]
+	if st.has("stage"):
+		_step_label.text = "%s  ·  %s" % ["Quest %d" % (int(st.qn) + 1), {"Watch": "① Watch", "Try": "② Try", "Check": "③ Check"}.get(st.stage, st.stage)]
+	else:
+		_step_label.text = ""  # tour lines: no "3 / 28" counter (it made the tutorial look long)
 	_point = st.get("point", "")
 	_waiting_click = not st.has("until")
 	if st.has("until"):
@@ -173,9 +177,28 @@ func _next_step() -> void:
 		pp.set_locked_frame("")
 	if st.has("demo"):
 		_start_demo(String(st.demo))
-	elif st.has("quest_index") and _level == 1 and int(st.quest_index) <= 3 and pp.visible:
-		# Chef Miso's first quests: only the lines to fill in can change.
-		pp.set_locked_frame(pp.code_edit.text)
+	elif st.has("quest_index") and _level == 1 and pp.visible:
+		# Level 1 quests: only the lines to change / fill / order are green and
+		# editable; the rest of the program is Chef Miso's and stays put.
+		var ed: Array = st.get("editable", [])
+		if ed.size() == 2:
+			pp.set_locked_range(pp.code_edit.text, int(ed[0]), int(ed[1]))
+		elif String(st.get("mode", "")) in ["fill", "write"]:
+			pp.set_locked_frame(pp.code_edit.text)
+	if st.get("load_eggsilog", false):
+		var qs: Array = MisoQuests.for_level(_level)
+		for q in qs:
+			if q.get("check", "") == "serve" and q.has("answer"):
+				_load_broken("// Your Eggsilog program from Quest 4. Press Run for each customer!\n" + String(q.answer))
+				if pp.visible:
+					pp.set_locked_frame("")
+				break
+	_start_quest_stats(st)
+	_hint_level = 0
+	_hint_offered = 0
+	_build_quiz(st.get("quiz", {}))
+	if _move_box:
+		_move_box.visible = String(st.get("mode", "")) == "order"
 	# One task, one place: the task is the last line of Chef Miso's box (the
 	# old yellow quest banner, the HUD quest card and the Quest Log stay out of
 	# the way until the tutorial's coding part is over).
@@ -188,15 +211,20 @@ func _next_step() -> void:
 		var task := String(st.do)
 		if not task.contains("Run"):
 			task += " Then press [b]Run[/b]."
-		text += "\n[color=#a8432f][b]▶ Your task:[/b][/color] " + task
+		text += "\n[color=#ffab96][b]▶ Your task:[/b][/color] " + task
 	_type(text)
 	_more.text = "Space = next" if _waiting_click else "Do the task to continue"
 	if _next_btn:
 		_next_btn.visible = _waiting_click
 		_skip_btn.visible = _level == 1 or not st.has("quest_index")
 	if _ex_btn:
-		_ex_btn.visible = _ex_code != ""
-		_ex_btn.text = "Show example"
+		# The hint ladder (Level 1 quests with hints), or the old example peek.
+		var hs: Array = st.get("hints", [])
+		_ex_btn.visible = not hs.is_empty() or _ex_code != ""
+		_ex_btn.text = ("Hint (%d left)" % hs.size()) if not hs.is_empty() else "Show example"
+		Paper.style_button(_ex_btn, false, 17)
+	if st.has("quiz"):
+		_more.text = "Pick an answer"
 	if st.has("demo") and _next_btn:
 		_next_btn.visible = true
 		_next_btn.text = "Skip demo ▸"
@@ -224,9 +252,173 @@ var _ex_btn: Button
 
 
 func _toggle_example() -> void:
+	var st: Dictionary = current_step()
+	var hs: Array = st.get("hints", [])
+	if not hs.is_empty():
+		_next_hint(st, hs)
+		return
 	var showing := _example_card != null and _example_card.visible
 	_show_example("" if showing else _ex_code)
 	_ex_btn.text = "Show example" if showing else "Hide example"
+
+
+# --- Hint ladder: think -> which command -> the line itself ---------------------
+
+var _hint_level := 0
+var _hint_offered := 0   # how many times "Stuck? Try a hint" was offered this quest
+
+
+func _next_hint(st: Dictionary, hs: Array) -> void:
+	if _hint_level >= hs.size():
+		return
+	_hint_level += 1
+	_count_stat("hints")
+	var h := String(hs[_hint_level - 1])
+	if _hint_level < hs.size():
+		_type(_quest_text_for(st) + "\n[color=#f2c14e][b]Hint %d:[/b][/color] %s" % [_hint_level, h])
+	else:
+		# Last hint: the line(s) themselves, in the example card (with Copy).
+		_show_example(h)
+		_type(_quest_text_for(st) + "\n[color=#f2c14e][b]Last hint:[/b][/color] here's the line. Type it in yourself (it sticks better than Copy).")
+	var left := hs.size() - _hint_level
+	_ex_btn.text = ("Hint (%d left)" % left) if left > 0 else "Hint shown"
+	_ex_btn.disabled = left <= 0
+	Paper.style_button(_ex_btn, false, 17)
+
+
+## "Not quite yet" feedback after a Run goes into Chef Miso's box (one place to
+## look), under the task, instead of a separate notice.
+func feedback(text: String) -> void:
+	var st: Dictionary = current_step()
+	if not st.has("quest_index"):
+		return
+	_type(_quest_text_for(st) + "\n[color=#c9b08a][b]Not quite yet:[/b][/color] " + text)
+
+
+func _quest_text_for(st: Dictionary) -> String:
+	var text: String = st.get("say", st.get("do", ""))
+	if st.has("quest_index"):
+		text += "\n[color=#ffab96][b]▶ Your task:[/b][/color] " + String(st.do)
+	return text
+
+
+## Stuck? After 2 runs that didn't finish the quest, or 75 s without finishing,
+## Chef Miso offers the next hint (the button turns gold).
+func _check_stuck() -> void:
+	var st: Dictionary = current_step()
+	var hs: Array = st.get("hints", [])
+	if hs.is_empty() or not st.has("quest_index") or _hint_level >= hs.size():
+		return
+	var runs := _runs_this_quest()
+	var secs := _time - _quest_t0
+	var want := 0
+	if runs >= 2 or secs > 75.0:
+		want = 1
+	if runs >= 4 or secs > 150.0:
+		want = 2
+	if want > _hint_offered and want > _hint_level:
+		_hint_offered = want
+		Paper.style_button(_ex_btn, true, 17)
+		_more.text = "Stuck? Try a hint ▸"
+		_pop(_ex_btn)
+
+
+# --- Tutorial stats: runs, hints and seconds per quest (for playtests) --------------
+
+var _quest_t0 := 0.0
+var _quest_runs0 := {}
+
+
+func _start_quest_stats(st: Dictionary) -> void:
+	_quest_t0 = _time
+	_quest_runs0 = {}
+	if game and game.get("staff_root"):
+		for c in game.staff_root.get_children():
+			if "staff_name" in c:
+				_quest_runs0[c.staff_name] = c.run_count
+
+
+func _runs_this_quest() -> int:
+	var n := 0
+	if game and game.get("staff_root"):
+		for c in game.staff_root.get_children():
+			if "staff_name" in c:
+				n += c.run_count - int(_quest_runs0.get(c.staff_name, c.run_count))
+	return n
+
+
+func _stat_key() -> String:
+	var st: Dictionary = current_step()
+	return "L%d Q%d" % [_level, int(st.get("qn", -1)) + 1] if st.has("qn") else ""
+
+
+func _count_stat(what: String, add := 1) -> void:
+	var key := _stat_key()
+	if key == "":
+		return
+	var d: Dictionary = GameState.tutorial_stats.get(key, {"runs": 0, "hints": 0, "secs": 0, "quiz_misses": 0})
+	d[what] = int(d.get(what, 0)) + add
+	GameState.tutorial_stats[key] = d
+
+
+## When a Try step ends: store its runs and time.
+func _close_quest_stats() -> void:
+	var st: Dictionary = current_step()
+	if st.get("stage", "") != "Try":
+		return
+	_count_stat("runs", _runs_this_quest())
+	_count_stat("secs", int(_time - _quest_t0))
+
+
+# --- Quick check: one question after a quest ------------------------------------------
+
+var _quiz_box: HFlowContainer
+var _quiz_ok := false
+var _move_box: HBoxContainer
+
+
+func _build_quiz(quiz: Dictionary) -> void:
+	_quiz_ok = false
+	if _quiz_box == null:
+		return
+	for c in _quiz_box.get_children():
+		c.queue_free()
+	_quiz_box.visible = not quiz.is_empty()
+	if quiz.is_empty():
+		return
+	var opts: Array = quiz.get("options", [])
+	# Shuffle the answers so the right one isn't always first.
+	var order: Array = range(opts.size())
+	order.shuffle()
+	for idx in order:
+		var b := Paper.button(String(opts[idx]), false, 18)
+		b.custom_minimum_size = Vector2(0, 50)
+		b.pressed.connect(_answer.bind(int(idx), b, quiz))
+		_quiz_box.add_child(b)
+
+
+func _answer(idx: int, b: Button, quiz: Dictionary) -> void:
+	if _quiz_ok:
+		return
+	if idx == int(quiz.get("answer", 0)):
+		Paper.style_button(b, true, 18)
+		for c in _quiz_box.get_children():
+			if c != b:
+				(c as Button).disabled = true
+		_type("[color=#9fd98a][b]✔ Right![/b][/color] " + String(quiz.get("why", "")))
+		Sfx.play("pop", -2.0)
+		_quiz_ok = true
+		# Let the player read why, then Next.
+		var st: Dictionary = current_step()
+		st.erase("until")
+		_waiting_click = true
+		_next_btn.visible = true
+		_next_btn.text = "Next ▸"
+		_more.text = "Space = next"
+	else:
+		b.disabled = true
+		_count_stat("quiz_misses")
+		_type("[color=#ffab96][b]Not quite.[/b][/color] Try another answer.\n" + String(current_step().get("say", "")))
 
 
 func _load_broken(code: String) -> void:
@@ -271,6 +463,7 @@ func _process(delta: float) -> void:
 	if st.has("until") and _met(st.until):
 		_next_step()
 		return
+	_check_stuck()
 	_place_box()
 	_place_example()
 	_target_rect = _target(_point)
@@ -316,6 +509,8 @@ func _met(cond: String) -> bool:
 		# Done when the demo run finished (or, as a safety net, after 40 s).
 		return _demo_staff == null or (not _demo_staff.is_running() and _demo_staff.run_count > _demo_runs) \
 			or _time - _demo_started > 40.0
+	if cond == "quiz":
+		return _quiz_ok and false  # finished by the Next button after the answer
 	if cond.begins_with("miso:"):
 		return GameState.miso_progress(_level) > int(cond.substr(5))
 	match cond:
@@ -563,10 +758,8 @@ func _build_box() -> void:
 	_box.add_child(row)
 	var frame := PanelContainer.new()
 	var fsb := StyleBoxFlat.new()
-	fsb.bg_color = Color("e8d6a8")
-	fsb.border_color = Paper.INK
-	fsb.set_border_width_all(3)
-	fsb.set_corner_radius_all(10)
+	fsb.bg_color = Color(Paper.INK, 0.1)
+	fsb.set_corner_radius_all(14)
 	frame.add_theme_stylebox_override("panel", fsb)
 	frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -590,16 +783,14 @@ func _build_box() -> void:
 	var tab := PanelContainer.new()
 	var tsb := StyleBoxFlat.new()
 	tsb.bg_color = Paper.GOLD
-	tsb.border_color = Paper.INK
-	tsb.set_border_width_all(3)
-	tsb.set_corner_radius_all(10)
+	tsb.set_corner_radius_all(12)
 	tsb.content_margin_left = 14
 	tsb.content_margin_right = 14
 	tsb.content_margin_top = 0
 	tsb.content_margin_bottom = 2
 	tab.add_theme_stylebox_override("panel", tsb)
 	tab.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tab.add_child(Paper.label("Chef Miso", 20, Paper.INK, true))
+	tab.add_child(Paper.label("Chef Miso", 20, Paper.DARK, true))
 	head.add_child(tab)
 	var sp := Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -621,6 +812,26 @@ func _build_box() -> void:
 	_text.add_theme_color_override("default_color", Paper.INK)
 	_text.add_theme_constant_override("line_separation", 2)
 	v.add_child(_text)
+	_quiz_box = HFlowContainer.new()
+	_quiz_box.add_theme_constant_override("h_separation", 10)
+	_quiz_box.add_theme_constant_override("v_separation", 8)
+	_quiz_box.hide()
+	v.add_child(_quiz_box)
+	_move_box = HBoxContainer.new()
+	_move_box.add_theme_constant_override("separation", 10)
+	_move_box.hide()
+	var ml := Paper.label("Move the line with the cursor:", 17, Paper.INK_SOFT)
+	ml.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_move_box.add_child(ml)
+	for up in [true, false]:
+		var mb := Paper.button("▲ Up" if up else "▼ Down", false, 18)
+		mb.custom_minimum_size = Vector2(110, 48)
+		mb.tooltip_text = "Click a green line first (or use Alt + ↑ / ↓)"
+		mb.pressed.connect(func():
+			if game and game.programming_panel.visible:
+				game.programming_panel.move_caret_line(up))
+		_move_box.add_child(mb)
+	v.add_child(_move_box)
 	var foot := HBoxContainer.new()
 	foot.add_theme_constant_override("separation", 10)
 	v.add_child(foot)
@@ -630,7 +841,7 @@ func _build_box() -> void:
 	foot.add_child(_more)
 	_ex_btn = Paper.button("Show example", false, 17)
 	_ex_btn.custom_minimum_size = Vector2(150, 46)
-	_ex_btn.tooltip_text = "Peek at an example of this C idea"
+	_ex_btn.tooltip_text = "Chef Miso's hints: first what to think about, then which command, then the line"
 	_ex_btn.pressed.connect(_toggle_example)
 	_ex_btn.hide()
 	foot.add_child(_ex_btn)
@@ -763,6 +974,11 @@ func _speech_texts() -> Dictionary:
 	return out
 
 
+func _player_name() -> String:
+	var n: String = GameState.manager_name
+	return n if n.strip_edges() != "" else "Chef"
+
+
 func _first_staff() -> String:
 	for s in game.staff_root.get_children():
 		if "staff_name" in s:
@@ -781,13 +997,23 @@ func steps_for(level: int) -> Array:
 	var qsteps: Array = []
 	for k in quests.size():
 		var q: Dictionary = quests[k]
-		# "Watch first, then do": a short demo run before a new kitchen command.
+		var head := "[b]Quest %d of %d: %s[/b]\n" % [k + 1, quests.size(), q.topic]
+		# 1 Watch: a short demo run before the player tries it.
 		if q.has("demo") and not GameState.short_tour:
-			qsteps.append({"demo": q.demo.code, "point": "code", "until": "demo", "lock": true,
-				"say": "[b]C Quest %d of %d: %s[/b]\n%s" % [k + 1, quests.size(), q.topic, String(q.demo.say).replace("{who}", who)]})
+			qsteps.append({"demo": q.demo.code, "point": "code", "until": "demo", "lock": true, "stage": "Watch", "qn": k,
+				"say": head + String(q.demo.say).replace("{who}", who)})
+		# 2 Try: change / fill / order / write / fix, with Chef Miso's hint ladder.
+		var hints: Array = []
+		for h in q.get("hints", []):
+			hints.append(String(h).replace("{who}", who).replace("{name}", _player_name()))
 		qsteps.append({"quest_index": k, "example": q.example, "point": "code_body", "customer": q.get("customer", ""), "broken": q.get("broken", ""), "starter": q.get("starter", ""),
-			"do": q.do.replace("{who}", who), "until": "miso:%d" % k,
-			"say": "[b]C Quest %d of %d: %s[/b]\n%s" % [k + 1, quests.size(), q.topic, q.say]})
+			"mode": q.get("mode", ""), "editable": q.get("editable", []), "hints": hints, "stage": "Try", "qn": k,
+			"do": String(q.do).replace("{who}", who), "until": "miso:%d" % k,
+			"say": head + String(q.say).replace("{who}", who)})
+		# 3 Check: one quick question.
+		if q.has("quiz"):
+			qsteps.append({"quiz": q.quiz, "until": "quiz", "stage": "Check", "qn": k,
+				"say": head + "[color=#9fd98a][b]✔ Quest done![/b][/color] Quick check: " + String(q.quiz.q)})
 	var out: Array = []
 	var placed := false
 	for st in tour:
@@ -838,19 +1064,15 @@ func _walkthrough_steps(level: int) -> Array:
 	var who := _first_staff()
 	match level:
 		1:
-			# As short as possible: only what a beginner can't guess. Coding
-			# starts at step 4; windows, icons and zoom explain themselves.
+			# Dec 2: as short as possible. Walk, open the editor, then learn by
+			# doing (each quest is Watch -> Try -> Check). The Market, orders and
+			# upgrades are explained the first time they matter.
 			return [
-				{"say": "Welcome to [b]Byte n' Bite[/b], chef! I'm [b]Chef Miso[/b]. Your staff cook whatever you [b]program[/b] them to do in C."},
+				{"say": "Welcome to [b]Byte n' Bite[/b], chef! I'm [b]Chef Miso[/b]. Your staff cook whatever you [b]program[/b] them to do in C. Every lesson is the same: [b]watch[/b], [b]try[/b], [b]check[/b]."},
 				{"do": "Move with [b]WASD[/b] or the [b]arrow keys[/b].", "say": "You're the cat in the apron, the [b]Manager[/b]. Take a little walk with [b]WASD[/b] or the [b]arrow keys[/b].", "until": "moved", "point": "manager"},
-				{"do": "Walk to %s and press [b]E[/b]." % who, "say": "Go in through the [b]front door[/b] and walk up to [b]%s[/b], your cook (you can talk across the counter). Press [b]E[/b] to open the code editor; the bubble over your head shows what E will do." % who, "until": "panel_open", "point": "staff"},
-				{"do": "Drag the editor's [b]title bar[/b] to move it.", "say": "Windows can go anywhere: hold the mouse on the editor's [b]title bar[/b] and drag it.", "until": "editor_moved", "point": "editor_title"},
-				{"do": "Drag the [b]corner grip[/b] (bottom right) to resize the editor.", "say": "Drag the [b]corner grip[/b] at the bottom right to make it bigger or smaller. Every window (Lessons, Recipe Book...) works the same way.", "until": "resized", "point": "grip"},
-				{"say": "Write C here and press [b]Run[/b]. The [b]Output[/b] box shows messages and mistakes, and whatever [b]printf[/b] prints, %s says in a thought bubble." % who, "point": "code"},
+				{"do": "Walk to %s and press [b]E[/b]." % who, "say": "Go in through the [b]front door[/b] and walk up to [b]%s[/b], your cook (you can talk across the counter). Press [b]E[/b] to open her program." % who, "until": "panel_open", "point": "staff"},
 				{"quests_here": true},
-				{"say": "When we're done, customers come in! At this level they all order [b]Today's Special[/b] (top left). Run your Eggsilog program again for each one.", "point": "board"},
-				{"say": "Out of ingredients? Buy more at the [b]Night Market[/b] ([b]M[/b]), then press [b]E[/b] on the crates the truck drops off.", "point": "hud:market"},
-				{"say": "[b]Your next step:[/b] serve the customers coming in (press [b]E[/b] on %s, then [b]Run[/b]). Later, your [b]Quest Log[/b] ([b]G[/b]) has the Level Challenge, and [b]Lessons[/b] ([b]T[/b]) explain every C idea. Have fun, chef!" % who, "point": "goals"},
+				{"load_eggsilog": true, "say": "You did it! Customers are coming: they all order [b]Today's Special[/b]. I put your [b]Eggsilog[/b] program back in %s's editor: press [b]E[/b] on her and [b]Run[/b] it for each customer. Stuck later? [b]Lessons[/b] ([b]T[/b]) explain every C idea." % who, "point": "special"},
 			]
 		2:
 			return [

@@ -2,13 +2,14 @@
 
 [ext_resource type="Script" uid="uid://dh7lfjrxrt0h5" path="res://scenes/main_menu/main_menu.gd" id="2_script"]
 [ext_resource type="Texture2D" uid="uid://cukutf2dqoshj" path="res://assets/ui/logo/logo.png" id="3_logo"]
-[ext_resource type="Texture2D" path="res://assets/backgrounds/main_menu_bg_v8.png" id="bg_tex"]
-[ext_resource type="Texture2D" uid="uid://co1ynuno66u2l" path="res://assets/ui/icons/burger.png" id="ic_burger"]
-[ext_resource type="Texture2D" uid="uid://c00axfkcsl1nj" path="res://assets/ui/icons/exit.png" id="ic_exit"]
-[ext_resource type="Texture2D" uid="uid://duc4o30ouos77" path="res://assets/ui/icons/load_game.png" id="ic_load"]
-[ext_resource type="Texture2D" uid="uid://vkuuu6ij0lcf" path="res://assets/ui/icons/new_game.png" id="ic_new"]
-[ext_resource type="Texture2D" uid="uid://cetj7e768diq4" path="res://assets/ui/icons/settings.png" id="ic_settings"]
-[ext_resource type="Texture2D" uid="uid://1pm8aj1dflag" path="res://assets/ui/icons/start_dark.png" id="ic_start"]
+[ext_resource type="Texture2D" uid="uid://kh2umq8d0g63" path="res://assets/backgrounds/main_menu_bg_v9.png" id="bg_tex"]
+
+[sub_resource type="Gradient" id="shade_grad"]
+colors = PackedColorArray(0.08, 0.05, 0.03, 0, 0.08, 0.05, 0.03, 0.8)
+
+[sub_resource type="GradientTexture2D" id="shade_tex"]
+gradient = SubResource("shade_grad")
+fill_to = Vector2(0, 1)
 
 [node name="MainMenu" type="Control" unique_id=60686527]
 layout_mode = 3
@@ -20,34 +21,46 @@ grow_vertical = 2
 script = ExtResource("2_script")
 
 [node name="Background" type="TextureRect" parent="." unique_id=1487867504]
+texture_filter = 1
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-texture_filter = 1
 texture = ExtResource("bg_tex")
 expand_mode = 1
 stretch_mode = 6
 
-[node name="MenuColumn" type="VBoxContainer" parent="." unique_id=1990715131]
-layout_mode = 0
-offset_left = 110.0
-offset_top = 60.0
-offset_right = 630.0
-offset_bottom = 1020.0
-theme_override_constants/separation = 14
+[node name="Shade" type="TextureRect" parent="." unique_id=1487867505]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -420.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+texture = SubResource("shade_tex")
+expand_mode = 1
 
-[node name="Logo" type="TextureRect" parent="MenuColumn" unique_id=725686930]
+[node name="Logo" type="TextureRect" parent="." unique_id=725686930]
 texture_filter = 1
-custom_minimum_size = Vector2(520, 420)
-layout_mode = 2
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -367.0
+offset_top = 136.0
+offset_right = 408.0
+offset_bottom = 674.0
+grow_horizontal = 2
 texture = ExtResource("3_logo")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="LogoPlaceholder" type="Label" parent="MenuColumn/Logo" unique_id=228932604]
+[node name="LogoPlaceholder" type="Label" parent="Logo" unique_id=228932604]
 visible = false
 layout_mode = 1
 anchors_preset = 15
@@ -61,66 +74,68 @@ n' Bite"
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="Spacer" type="Control" parent="MenuColumn" unique_id=1961529803]
-custom_minimum_size = Vector2(0, 10)
-layout_mode = 2
-mouse_filter = 2
-
-[node name="Buttons" type="VBoxContainer" parent="MenuColumn" unique_id=1859532029]
-layout_mode = 2
-theme_override_constants/separation = 14
-
-[node name="StartButton" type="Button" parent="MenuColumn/Buttons" unique_id=2022179856]
-custom_minimum_size = Vector2(400, 80)
-layout_mode = 2
-size_flags_horizontal = 4
-theme_type_variation = &"StartButton"
-text = "Start"
-icon = ExtResource("ic_start")
-
-[node name="Burger" type="TextureRect" parent="MenuColumn/Buttons/StartButton" unique_id=1123327774]
+[node name="ButtonBar" type="PanelContainer" parent="." unique_id=1990715131]
 layout_mode = 1
-anchors_preset = 6
-anchor_left = 1.0
-anchor_top = 0.5
-anchor_right = 1.0
-anchor_bottom = 0.5
-offset_left = -68.0
-offset_top = -23.0
-offset_right = -28.0
-offset_bottom = 15.0
-grow_horizontal = 0
-grow_vertical = 2
-mouse_filter = 2
-texture = ExtResource("ic_burger")
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -460.0
+offset_top = -250.0
+offset_right = 460.0
+offset_bottom = -150.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_type_variation = &"WoodPlank"
 
-[node name="NewGameButton" type="Button" parent="MenuColumn/Buttons" unique_id=173813658]
-custom_minimum_size = Vector2(400, 80)
+[node name="Buttons" type="HBoxContainer" parent="ButtonBar" unique_id=1859532029]
 layout_mode = 2
-size_flags_horizontal = 4
-text = "New Game"
-icon = ExtResource("ic_new")
+theme_override_constants/separation = 12
+alignment = 1
 
-[node name="LoadGameButton" type="Button" parent="MenuColumn/Buttons" unique_id=117069824]
-custom_minimum_size = Vector2(400, 80)
+[node name="StartButton" type="Button" parent="ButtonBar/Buttons" unique_id=2022179856]
+custom_minimum_size = Vector2(220, 72)
 layout_mode = 2
-size_flags_horizontal = 4
-text = "Load Game"
-icon = ExtResource("ic_load")
+theme_type_variation = &"StartButton"
+text = "▶  Start"
 
-[node name="SettingsButton" type="Button" parent="MenuColumn/Buttons" unique_id=1252108256]
-custom_minimum_size = Vector2(400, 80)
+[node name="NewGameButton" type="Button" parent="ButtonBar/Buttons" unique_id=173813658]
+custom_minimum_size = Vector2(0, 72)
 layout_mode = 2
-size_flags_horizontal = 4
+text = "New game"
+
+[node name="LoadGameButton" type="Button" parent="ButtonBar/Buttons" unique_id=117069824]
+custom_minimum_size = Vector2(0, 72)
+layout_mode = 2
+text = "Load"
+
+[node name="SettingsButton" type="Button" parent="ButtonBar/Buttons" unique_id=1252108256]
+custom_minimum_size = Vector2(0, 72)
+layout_mode = 2
 text = "Settings"
-icon = ExtResource("ic_settings")
 
-[node name="ExitButton" type="Button" parent="MenuColumn/Buttons" unique_id=424551121]
-custom_minimum_size = Vector2(400, 80)
+[node name="ExitButton" type="Button" parent="ButtonBar/Buttons" unique_id=424551121]
+custom_minimum_size = Vector2(0, 72)
 layout_mode = 2
-size_flags_horizontal = 4
 text = "Exit"
-icon = ExtResource("ic_exit")
+
+[node name="SaveInfo" type="Label" parent="." unique_id=1990715132]
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -460.0
+offset_top = -130.0
+offset_right = 460.0
+offset_bottom = -96.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_font_sizes/font_size = 20
+text = "Continue: Chris's Kitchen · Restaurant Lv 2"
+horizontal_alignment = 1
 
 [node name="AdminRunButton" type="Button" parent="." unique_id=324799775]
 visible = false

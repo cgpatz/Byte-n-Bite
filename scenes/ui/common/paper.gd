@@ -8,12 +8,21 @@ const DIR := "res://assets/design/l1_v2/hud/"
 const Art := preload("res://scenes/ui/common/ui_art.gd")
 const K := 4  # art px -> screen px
 
-const INK := Color("3a2a1e")
-const INK_SOFT := Color("6b5442")
-const FACE := Color("efe1bd")
-const FACE_HOVER := Color("f8edd2")
-const GOLD := Color("f3d36b")
-const RED := Color("b8322b")
+# Soft look (Nov 30 redesign): dark-wood panels, cream text, gold = the one main button.
+# The names stay from the paper era so every caller keeps working:
+# INK = main text, INK_SOFT = secondary text, FACE = a raised box on a panel.
+const INK := Color("f6ecd7")
+const INK_SOFT := Color("c9b08a")
+const FACE := Color("45352b")
+const FACE_HOVER := Color("57453a")
+const GOLD := Color("f2c14e")
+const RED := Color("ffab96")
+const GREEN := Color("9fd98a")
+const PANEL := Color(0.169, 0.110, 0.075, 0.94)
+const DARK := Color("2a1c13")  # text on gold, and on cream things (tickets, bubbles)
+# Old paper-ink colours (BBCode in data files) -> their soft-look colour.
+const _MAP := {"3a2a1e": "f6ecd7", "6b5442": "c9b08a", "336f24": "9fd98a", "4f8a3a": "9fd98a",
+	"8a4b12": "f2c14e", "b8322b": "ffab96", "76604d": "a8957c", "3d2112": "f6ecd7"}
 
 static var _cache := {}
 
@@ -59,29 +68,30 @@ static func box(name: String, m: Vector4, pad := Vector4(16, 8, 16, 8)) -> Style
 	return sb
 
 
-## The paper panel (taped corners, ruled lines).
+## The paper panel (taped corners, ruled lines). Its art and margins come
+## from the "PaperPanel" style in the project theme (edit it in Godot); only the
+## inner padding is set here, because each card needs its own.
 static func panel(pad := Vector4(28, 34, 28, 18)) -> StyleBox:
+	var t := ThemeDB.get_project_theme()
+	if t and t.has_stylebox("panel", "PaperPanel"):
+		var sb: StyleBox = t.get_stylebox("panel", "PaperPanel").duplicate()
+		sb.content_margin_left = pad.x
+		sb.content_margin_top = pad.y
+		sb.content_margin_right = pad.z
+		sb.content_margin_bottom = pad.w
+		return sb
 	return box("panel_paper_9slice", Vector4(12, 9, 12, 5), pad)
 
 
-## Rounded paper (or gold) text button.
+## Rounded paper (or gold) text button: the "PaperButton" / "PaperButtonGold"
+## styles of the project theme (edit them in Godot). Only the font size is set here.
 static func style_button(b: Button, gold := false, font_size := 20) -> Button:
-	var base := "text_button_round_gold_" if gold else "text_button_round_"
-	var pad := Vector4(18, 6, 22, 12)
-	b.add_theme_stylebox_override("normal", box(base + "normal", Vector4(6, 4, 7, 5), pad))
-	b.add_theme_stylebox_override("hover", box(base + "hover", Vector4(6, 4, 7, 5), pad))
-	b.add_theme_stylebox_override("pressed", box(base + "pressed", Vector4(6, 4, 7, 5), pad))
-	b.add_theme_stylebox_override("hover_pressed", box(base + "pressed", Vector4(6, 4, 7, 5), pad))
-	# Disabled looks faded, not like a live button (UX: error prevention).
-	var off := box(base + "normal", Vector4(6, 4, 7, 5), pad)
-	if off is StyleBoxTexture:
-		off.modulate_color = Color(0.82, 0.8, 0.78, 0.55)
-	b.add_theme_stylebox_override("disabled", off)
-	b.add_theme_stylebox_override("focus", Art.focus_ring())
-	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
-		b.add_theme_color_override(c, INK)
-	b.add_theme_color_override("font_disabled_color", Color(INK_SOFT, 0.6))
-	b.add_theme_constant_override("outline_size", 0)
+	for k in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
+		b.remove_theme_stylebox_override(k)
+	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color", "font_disabled_color"]:
+		b.remove_theme_color_override(c)
+	b.remove_theme_constant_override("outline_size")
+	b.theme_type_variation = &"PaperButtonGold" if gold else &"PaperButton"
 	b.add_theme_font_size_override("font_size", font_size)
 	b.focus_mode = Control.FOCUS_NONE
 	return b
@@ -96,12 +106,8 @@ static func button(text: String, gold := false, font_size := 20) -> Button:
 ## Rounded square icon button (84 x 80 on screen) with a 12x12 icon at 4x.
 static func icon_button(icon: String, gold := false) -> Button:
 	var b := Button.new()
-	var base := "icon_button_round_gold_" if gold else "icon_button_round_"
-	var pad := Vector4(8, 8, 12, 12)
-	for st in [["normal", "normal"], ["hover", "hover"], ["pressed", "pressed"], ["hover_pressed", "pressed"], ["disabled", "normal"]]:
-		b.add_theme_stylebox_override(st[0], box(base + st[1], Vector4(7, 7, 8, 8), pad))
-	b.add_theme_stylebox_override("focus", Art.focus_ring())
-	b.custom_minimum_size = Vector2(84, 80)
+	b.theme_type_variation = &"PaperIconButtonGold" if gold else &"PaperIconButton"
+	b.custom_minimum_size = Vector2(68, 64)
 	b.focus_mode = Control.FOCUS_NONE
 	b.icon = tex("icon_%s_12" % icon)
 	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -113,7 +119,7 @@ static func icon_button(icon: String, gold := false) -> Button:
 ## A small key chip ("M", "Tab"...) like a keyboard key.
 static func key_chip(key: String, font_size := 14) -> PanelContainer:
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", box("key_chip", Vector4(3, 2, 3, 2), Vector4(10, 2, 10, 2)))
+	p.theme_type_variation = &"PaperKeyChip"
 	p.custom_minimum_size = Vector2(44, 28)
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var l := Label.new()
@@ -156,21 +162,24 @@ static func label(text: String, font_size := 20, color := INK, bold := false) ->
 	return l
 
 
-# --- Re-skinning older (dark wood) UI to the paper look --------------------------
+# --- Re-skinning older UI to the soft look ----------------------------------------
 
-## A light colour made dark enough to read on cream paper (dark colours stay).
+## A colour made light enough to read on the dark panels (light colours stay).
 static func ink_of(c: Color) -> Color:
-	if c.get_luminance() < 0.45:
+	var hex := c.to_html(false).to_lower()
+	if _MAP.has(hex):
+		return Color(_MAP[hex])
+	if c.get_luminance() >= 0.45:
 		return c
 	if c.s < 0.18:
 		return INK
-	return Color.from_hsv(c.h, minf(1.0, c.s + 0.35), 0.42, c.a)
+	return Color.from_hsv(c.h, c.s * 0.6, 0.9, c.a)
 
 
 static var _bb_color := RegEx.create_from_string("\\[color=#([0-9a-fA-F]{6})\\]")
 
 
-## The same BBCode with every light [color=#rrggbb] darkened for paper.
+## The same BBCode with every dark [color=#rrggbb] lightened for the dark panels.
 static func ink_bb(bb: String) -> String:
 	var out := ""
 	var at := 0
@@ -181,13 +190,11 @@ static func ink_bb(bb: String) -> String:
 	return out + bb.substr(at)
 
 
-## Plain paper box (for pop-ups and cards): cream face, ink border.
-static func flat(pad := 12.0, face := FACE, radius := 8) -> StyleBoxFlat:
+## Plain soft box (for pop-ups and cards): dark-wood face, rounded, no border.
+static func flat(pad := 12.0, face := Color("3a2a20"), radius := 14) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = face
-	sb.border_color = INK
-	sb.set_border_width_all(3)
-	sb.set_corner_radius_all(radius)
+	sb.set_corner_radius_all(maxi(radius, 12))
 	sb.set_content_margin_all(pad)
 	sb.shadow_color = Color(0, 0, 0, 0.25)
 	sb.shadow_size = 4
@@ -195,15 +202,12 @@ static func flat(pad := 12.0, face := FACE, radius := 8) -> StyleBoxFlat:
 	return sb
 
 
-## The receipt look for program output: off-white slip, soft ink border.
+## Program output / message box: a slightly lighter rounded box on the panel.
 static func receipt(pad := 10.0) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color("fbf4e2")
-	sb.border_color = INK_SOFT
-	sb.set_border_width_all(2)
-	sb.border_width_top = 4
-	sb.set_corner_radius_all(3)
-	sb.set_content_margin_all(pad)
+	sb.bg_color = Color(0.965, 0.925, 0.843, 0.08)
+	sb.set_corner_radius_all(14)
+	sb.set_content_margin_all(maxf(pad, 14.0))
 	return sb
 
 

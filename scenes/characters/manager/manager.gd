@@ -71,6 +71,13 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 ## Name tag under the manager (the player's name).
+## Stats > Change look: swap the walk sheet (all looks share one layout).
+func apply_look() -> void:
+	var tex: Texture2D = GameState.manager_texture(GameState.manager_look)
+	if tex:
+		PixelArt.setup_character($Sprite, tex, FEET_Y)
+
+
 func set_display_name(text: String) -> void:
 	$NameLabel.text = text if text != "" else "Manager"
 

@@ -14,7 +14,7 @@ const Kitchen := preload("res://systems/kitchen/kitchen_rules.gd")
 const PixelArt := preload("res://scenes/art/pixel_art.gd")
 const Paper := preload("res://scenes/ui/common/paper.gd")
 ## Code area: a warm dark "chalkboard" brown that matches the paper ink.
-const CODE_BG := Color("2a1f19")
+const CODE_BG := Color("1d140f")
 ## A new (empty) program starts with real C's main(): the player types inside.
 const MAIN_TEMPLATE := "int main() {\n    \n    return 0;\n}\n"
 const ERROR_LINE_COLOR := Color(0.75, 0.2, 0.15, 0.45)
@@ -102,7 +102,58 @@ func _ready() -> void:
 	_setup_floating()
 	_build_upgrade_button()
 	_paper_skin()
+	_soft_layout()
 	_apply_opacity()
+
+
+## Help (header): shows the clickable function list and the Insert buttons.
+## Folded by default, so the code gets the room.
+var _help_btn: Button
+
+
+func _build_help_button(head: HBoxContainer) -> void:
+	_help_btn = Button.new()
+	_help_btn.text = "? Help"
+	_help_btn.toggle_mode = true
+	_help_btn.custom_minimum_size = Vector2(0, 44)
+	_help_btn.focus_mode = Control.FOCUS_NONE
+	_help_btn.add_theme_font_size_override("font_size", 17)
+	_help_btn.tooltip_text = "Show the functions you can use (click one for help) and quick Insert buttons"
+	_help_btn.toggled.connect(_set_help)
+	head.add_child(_help_btn)
+	head.move_child(_help_btn, _lib_toggle.get_index())
+
+
+func _set_help(on: bool) -> void:
+	if _fn_bar:
+		_fn_bar.visible = on
+	if _snippet_bar:
+		_snippet_bar.visible = on
+	if _help_btn and _help_btn.button_pressed != on:
+		_help_btn.set_pressed_no_signal(on)
+
+
+## Soft look: Run is the gold button, the upgrade lives in Stats, the "Output"
+## caption goes (the box speaks for itself), Stop / Continue show only when useful.
+func _soft_layout() -> void:
+	_upgrade.hide()
+	var out_label := get_node_or_null("Panel/VBox/OutputLabel")
+	if out_label:
+		out_label.hide()
+	run_button.text = "Run"
+	for b in [run_button, stop_button, continue_button, step_button]:
+		if b:
+			b.custom_minimum_size = Vector2(150, 60)
+			b.add_theme_font_size_override("font_size", 21)
+	var row := run_button.get_parent() as HBoxContainer
+	if row:
+		row.alignment = BoxContainer.ALIGNMENT_BEGIN
+		row.add_theme_constant_override("separation", 12)
+	var vbox := get_node_or_null("Panel/VBox") as VBoxContainer
+	if vbox:
+		vbox.add_theme_constant_override("separation", 14)
+	title.add_theme_font_size_override("font_size", 28)
+	_set_help(false)
 
 
 ## "Upgrade" in the title row: buys this staff member's next level.
@@ -199,7 +250,11 @@ func _apply_opacity() -> void:
 				c.add_theme_stylebox_override(pair[1], _code_styles[key])
 		var sb: StyleBoxFlat = _code_styles.get(key)
 		if sb:
-			sb.bg_color.a = o
+			# Keep each box's own see-through amount (the message boxes are a light
+			# tint), scaled by the opacity setting.
+			if not sb.has_meta("base_alpha"):
+				sb.set_meta("base_alpha", sb.bg_color.a)
+			sb.bg_color.a = float(sb.get_meta("base_alpha")) * o
 	code_edit.add_theme_color_override("background_color", Color(CODE_BG, 0.0 if o < 1.0 else 1.0))
 
 
@@ -233,14 +288,14 @@ func _explain_line(line: int) -> void:
 	if _explain_label == null:
 		return
 	if line < 0 or line >= code_edit.get_line_count():
-		_explain_label.text = "[color=#6b5442]Point at a line (or click in it) to read it in plain English.[/color]"
+		_explain_label.text = "[color=#c9b08a]Point at a line (or click in it) to read it in plain English.[/color]"
 		return
 	var who: String = staff.staff_name if staff else "The staff member"
 	var e: String = Explainer.explain(code_edit.get_line(line), who)
 	if e == "":
-		_explain_label.text = "[color=#6b5442]Line %d: (empty or just a bracket)[/color]" % (line + 1)
+		_explain_label.text = "[color=#c9b08a]Line %d: (empty or just a bracket)[/color]" % (line + 1)
 	else:
-		_explain_label.text = "[color=#8a4b12]Line %d:[/color] %s" % [line + 1, e.replace("[", "[lb]")]
+		_explain_label.text = "[color=#f2c14e]Line %d:[/color] %s" % [line + 1, e.replace("[", "[lb]")]
 
 
 func _on_code_zoom_input(e: InputEvent) -> void:
@@ -407,6 +462,14 @@ func _build_continue_button() -> void:
 func _on_run_pressed() -> void:
 	if staff == null:
 		return
+	# Chef Miso's fill-in-the-blank quests: say so instead of a confusing error.
+	if code_edit.text.contains("____"):
+		console.clear()
+		_log("[color=#ffab96]✖ Fill in the blank first: replace [b]____[/b] with your code, then press Run.[/color]")
+		var bl := code_edit.text.substr(0, code_edit.text.find("____")).count("\n")
+		code_edit.set_caret_line(bl)
+		code_edit.grab_focus()
+		return
 	staff.program_source = code_edit.text
 	_clear_marks()
 	# Each Run starts with a clean Output, so what's there is THIS run's result.
@@ -440,8 +503,13 @@ func _refresh_buttons() -> void:
 	var paused: bool = running and staff.paused
 	run_button.disabled = false
 	stop_button.disabled = not running or paused
+	stop_button.visible = running
 	if continue_button:
 		continue_button.disabled = not paused
+		continue_button.visible = paused
+		# While paused, Continue is the one gold button.
+		Paper.style_button(continue_button, true, 21)
+		Paper.style_button(run_button, not paused, 21)
 	if step_button:
 		step_button.disabled = staff == null
 	_refresh_variables()
@@ -503,7 +571,7 @@ func _refresh_variables() -> void:
 		t += "[color=#5e4f3f]None yet.[/color]"
 	for v in vars:
 		t += "[color=#2f6aa0]%s[/color] [b]%s[/b] = [color=#8a4b12]%s[/color]\n" % [v.type, v.name, _fmt_value(v.v, v.type)]
-	_vars_label.text = t.strip_edges()
+	_vars_label.text = Paper.ink_bb(t.strip_edges())  # paper-ink colours -> soft-look colours
 
 
 func _fmt_value(v, type: String) -> String:
@@ -659,6 +727,34 @@ func set_locked_frame(code: String) -> void:
 	_frame_suffix = "\n" + "\n".join(lines.slice(last + 1))
 	_frame_ok = code
 	_paint_frame(true)
+
+
+## Like set_locked_frame, but the lines that may change are given
+## (first..last, 0-based): Chef Miso's "change this" and "put in order" quests.
+func set_locked_range(code: String, first: int, last: int) -> void:
+	if _here:
+		_here.hide()
+	_frame_prefix = ""
+	_frame_suffix = ""
+	_paint_frame(false)
+	var lines := code.split("\n")
+	if code == "" or first < 0 or last >= lines.size() or last < first:
+		return
+	_frame_prefix = "\n".join(lines.slice(0, first)) + "\n"
+	_frame_suffix = "\n" + "\n".join(lines.slice(last + 1))
+	_frame_ok = code
+	_paint_frame(true)
+	code_edit.set_caret_line(first)
+	code_edit.set_caret_column(code_edit.get_line(first).length())
+
+
+## Moves the line with the caret up or down (Chef Miso's "put in order" quests).
+func move_caret_line(up: bool) -> void:
+	if up:
+		code_edit.move_lines_up()
+	else:
+		code_edit.move_lines_down()
+	code_edit.grab_focus()
 
 
 func _keep_frame() -> void:
@@ -855,12 +951,15 @@ func _paper_skin() -> void:
 	run_button.set_meta("paper_gold", true)
 	var vars_box: Control = _vars_label.get_parent() if _vars_label else null
 	Paper.paperize(_panel, [code_edit, console, vars_box])
-	_panel.add_theme_stylebox_override("panel", Paper.panel(Vector4(26, 32, 26, 18)))
+	_panel.add_theme_stylebox_override("panel", Paper.panel(Vector4(32, 28, 32, 28)))
 	if _lib_panel:
 		Paper.paperize(_lib_panel)
 	var code_sb: StyleBoxFlat = code_edit.get_theme_stylebox("normal").duplicate()
 	code_sb.bg_color = CODE_BG
-	code_sb.border_color = Paper.INK
+	code_sb.set_border_width_all(0)
+	code_sb.set_corner_radius_all(14)
+	code_sb.content_margin_top = 14
+	code_sb.content_margin_bottom = 14
 	code_edit.add_theme_stylebox_override("normal", code_sb)
 	code_edit.add_theme_stylebox_override("focus", code_sb)
 	code_edit.add_theme_color_override("background_color", CODE_BG)
@@ -919,8 +1018,9 @@ func _setup_floating() -> void:
 
 
 func _default_rect() -> Rect2:
+	# A drawer on the right, full height, so the kitchen stays visible on the left.
 	var vs := size
-	return Rect2(vs.x - 824.0, 24.0, 800.0, minf(vs.y - 48.0, 860.0))
+	return Rect2(vs.x - 1000.0, 20.0, 980.0, vs.y - 40.0)
 
 
 func _current_rect() -> Rect2:
@@ -1071,6 +1171,8 @@ func _build_library_drawer() -> void:
 	head.move_child(_lib_toggle, close_button.get_index())
 	_build_opacity_button(head)
 	_build_hide_button(head)
+	_opacity_btn.hide()  # opacity lives in Settings now (fewer buttons in the header)
+	_build_help_button(head)
 
 	_lib_panel = PanelContainer.new()
 	_lib_panel.theme_type_variation = &"WoodPanel"
@@ -1473,11 +1575,12 @@ func _update_fn_bar() -> void:
 		_fn_bar.meta_clicked.connect(func(m): _show_fn_card(String(m)))
 		hint.add_sibling(_fn_bar)
 		hint.hide()
+		_fn_bar.visible = _help_btn != null and _help_btn.button_pressed
 	var links: Array = []
 	for n in Builtins.unlocked(GameState.restaurant_level):
 		links.append("[url=%s][color=#8a4b12][u]%s()[/u][/color][/url]" % [n, n])
 	links.append("[url=printf][color=#8a4b12][u]printf()[/u][/color][/url]")
-	_fn_bar.text = "Functions [color=#6b5442](click one for help)[/color]: %s\nMenu: %s" % [", ".join(links), ", ".join(GameState.current_menu())]
+	_fn_bar.text = Paper.ink_bb("Functions [color=#6b5442](click one for help)[/color]: %s\nMenu: %s" % [", ".join(links), ", ".join(GameState.current_menu())])
 
 
 func _show_fn_card(id: String) -> void:

@@ -96,6 +96,9 @@ class SandboxHost:
 
 
 
+signal practice_requested
+
+
 func _build() -> void:
 	default_scale = 0.74  # bigger on first open so lesson text is easy to read
 	# Paper Notebook look: a paper sheet instead of the wood board (the
@@ -116,6 +119,10 @@ func _build() -> void:
 	var tx := 184 + maxf(Art.size_of("library/title_paper.png").x, 300) + 40
 	_mode_tabs.append(_btn(frame, "Lessons", Rect2(tx, 80, 220, 68), true, 26))
 	_mode_tabs.append(_btn(frame, "Kitchen Functions", Rect2(tx + 236, 80, 330, 68), false, 26))
+	# Practice kitchen: try commands with no customers, no timer, free ingredients.
+	var practice := _btn(frame, "Practice kitchen ▸", Rect2(tx + 600, 80, 300, 68), false, 24)
+	practice.tooltip_text = "No customers, no timer, free ingredients. Nothing here changes your restaurant."
+	practice.pressed.connect(func(): practice_requested.emit())
 	for i in _mode_tabs.size():
 		_mode_tabs[i].pressed.connect(_show_mode.bind(i))
 	_lessons_root = _layer()

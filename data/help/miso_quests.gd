@@ -10,59 +10,133 @@ extends RefCounted
 ##         "do" (the quest line; {who} = the staff member), "check" (id handled by met() below)}
 
 const QUESTS := {
+	# Level 1 (Dec 2): every quest is Watch -> Try -> Check.
+	#   demo  = Watch: Jane runs a working program first, line by line.
+	#   mode  = how much help the Try part gives, fading over the level:
+	#           "change" one thing in working code -> "fill" a blank (____) ->
+	#           "order" mixed-up lines -> "write" a line yourself -> "fix" bugs.
+	#   editable = [first, last] code lines the player may change (0-based).
+	#   hints = Chef Miso's hint ladder: what to think about -> which command ->
+	#           the line itself ({name} = the player's name).
+	#   quiz  = Check: one quick question after the quest.
 	1: [
-		{"topic": "Output with printf", "check": "printf",
-			"say": "Your first C line! [b]printf[/b] prints text, and the staff member says it. Put the words in double quotes, end with [b]\\n[/b], and greet yourself by name!",
-			"example": "printf(\"Good morning!\\n\");",
-			"starter": "int main() {\n    // Write your printf line below\n    \n    return 0;\n}\n",
-			"do": "Make {who} greet YOU: [b]printf[/b] a line with your name, then press [b]Run[/b]."},
-		{"topic": "Fetch an ingredient", "check": "fetch",
-			"say": "Staff work through [b]kitchen commands[/b]. First one: walk to a station with [b]go_to()[/b], then grab something with [b]pick_up()[/b]. Station and ingredient names are ALL CAPS. (Station names show above the kitchen while the editor is open.)",
-			"example": "go_to(FRIDGE);\npick_up(RICE);",
-			"starter": "int main() {\n    // Walk to the fridge and pick up RICE\n    \n    return 0;\n}\n",
-			"demo": {"say": "Watch first! {who} runs this little program: [b]go_to(FRIDGE);[/b] walks to the fridge, then [b]pick_up(EGG);[/b] takes an egg. Follow the yellow line in the editor.",
+		{"topic": "Make Jane talk", "check": "printf", "mode": "change", "editable": [1, 1],
+			"demo": {"say": "[b]Watch first.[/b] {who} runs a one-line program: [b]printf[/b] makes her say the words in quotes.",
+				"code": "int main() {\n    printf(\"Good morning!\\n\");\n    return 0;\n}\n"},
+			"say": "Your turn! Change the words in the quotes so {who} greets [b]you[/b].",
+			"starter": "int main() {\n    printf(\"Good morning!\\n\");\n    return 0;\n}\n",
+			"hints": ["Only the words inside the quotes change. Keep the quotes, the [b]\\n[/b] and the [b];[/b].",
+				"Put your name in the text, like [b]Hi, I'm {name}![/b]",
+				"printf(\"Hi, I'm {name}!\\n\");"],
+			"example": "printf(\"Hi, I'm Chris!\\n\");",
+			"answer": "int main() {\n    printf(\"Hi, I'm Manager!\\n\");\n    return 0;\n}\n",
+			"quiz": {"q": "What does [b]\\n[/b] at the end of the text do?", "options": ["Starts a new line", "Prints the letter n", "Ends the program"], "answer": 0,
+				"why": "[b]\\n[/b] means \"new line\": the next text starts on the line below."},
+			"do": "Change the text so {who} greets you by name."},
+		{"topic": "Fetch an ingredient", "check": "fetch_rice", "mode": "change", "editable": [1, 2],
+			"demo": {"say": "[b]Watch:[/b] [b]go_to(FRIDGE);[/b] walks {who} to the fridge, then [b]pick_up(EGG);[/b] takes an egg. Follow the yellow line.",
 				"code": "int main() {\n    go_to(FRIDGE);\n    pick_up(EGG);\n    return 0;\n}\n"},
-			"do": "Make {who} walk to the [b]FRIDGE[/b] and [b]pick_up(RICE)[/b]."},
-		{"topic": "Cook it", "check": "cook",
-			"say": "Rice is cooked at the [b]RICE_COOKER[/b]. I wrote the first part for you: add the line that cooks it. [b]cook()[/b] cooks whatever the staff member is holding.",
-			"example": "go_to(RICE_COOKER);\ncook();",
-			"starter": "int main() {\n    go_to(FRIDGE);\n    pick_up(RICE);\n    go_to(RICE_COOKER);\n    // cook it here\n    \n    return 0;\n}\n",
-			"demo": {"say": "Watch how cooking works: {who} takes an egg to the [b]GRILL[/b], and [b]cook();[/b] cooks whatever she's holding.",
+			"say": "Same program, one change: make {who} fetch [b]rice[/b] instead of an egg.",
+			"starter": "int main() {\n    go_to(FRIDGE);\n    pick_up(EGG);\n    return 0;\n}\n",
+			"hints": ["What she takes is inside the brackets of [b]pick_up( )[/b].",
+				"Ingredient names are ALL CAPS: [b]RICE[/b].",
+				"go_to(FRIDGE);\npick_up(RICE);"],
+			"example": "go_to(FRIDGE);\npick_up(RICE);",
+			"answer": "int main() {\n    go_to(FRIDGE);\n    pick_up(RICE);\n    return 0;\n}\n",
+			"quiz": {"q": "Why does [b]go_to(FRIDGE);[/b] come before [b]pick_up(RICE);[/b]?", "options": ["She must be at the fridge to take food from it", "C reads the lines from the bottom up", "The order doesn't matter"], "answer": 0,
+				"why": "Lines run [b]top to bottom[/b], one at a time, like the steps of a recipe."},
+			"do": "Change [b]EGG[/b] to [b]RICE[/b]."},
+		{"topic": "Cook it", "check": "cook", "mode": "fill",
+			"demo": {"say": "[b]Watch:[/b] {who} takes an egg to the [b]GRILL[/b], and [b]cook();[/b] cooks whatever she is holding.",
 				"code": "int main() {\n    go_to(FRIDGE);\n    pick_up(EGG);\n    go_to(GRILL);\n    cook();\n    return 0;\n}\n"},
+			"say": "Rice cooks in the [b]RICE_COOKER[/b]. I wrote everything except one line: fill in the blank.",
+			"starter": "int main() {\n    go_to(FRIDGE);\n    pick_up(RICE);\n    go_to(RICE_COOKER);\n    ____\n    return 0;\n}\n",
+			"hints": ["One command cooks whatever {who} is holding, at the station she is standing at.",
+				"It's [b]cook()[/b]: nothing inside the brackets, and a [b];[/b] at the end.",
+				"cook();"],
+			"example": "go_to(RICE_COOKER);\ncook();",
 			"answer": "int main() {\n    go_to(FRIDGE);\n    pick_up(RICE);\n    go_to(RICE_COOKER);\n    cook();\n    return 0;\n}\n",
-			"do": "Add [b]cook();[/b] so {who} cooks the rice."},
-		{"topic": "Plate and serve", "check": "serve", "customer": "EGGSILOG",
-			"demo": {"say": "One more thing to watch: cooked food goes on the plate at the [b]ASSEMBLY[/b] with [b]plate();[/b]",
+			"quiz": {"q": "What does [b]cook();[/b] cook?", "options": ["Whatever she is holding", "Everything in the fridge", "A random dish"], "answer": 0,
+				"why": "[b]cook()[/b] works on what's in her hands, at the station she is standing at."},
+			"do": "Replace [b]____[/b] with the line that cooks the rice."},
+		{"topic": "Plate and serve", "check": "serve", "customer": "EGGSILOG", "mode": "order", "editable": [10, 15],
+			"demo": {"say": "[b]Watch:[/b] cooked food goes on the plate at the [b]ASSEMBLY[/b] with [b]plate();[/b]",
 				"code": "int main() {\n    go_to(FRIDGE);\n    pick_up(EGG);\n    go_to(GRILL);\n    cook();\n    go_to(ASSEMBLY);\n    plate();\n    return 0;\n}\n"},
-			"say": "A customer wants [b]Eggsilog[/b] (rice + egg)! Cooked food goes on the plate at the [b]ASSEMBLY[/b] with [b]plate()[/b]. The rice part is done for you. The egg cooks on the [b]GRILL[/b].",
-			"example": "go_to(GRILL); cook();\ngo_to(ASSEMBLY); plate();\nassemble(EGGSILOG);\nserve();",
-			"starter": "int main() {\n    // Rice: done for you\n    go_to(FRIDGE);\n    pick_up(RICE);\n    go_to(RICE_COOKER);\n    cook();\n    go_to(ASSEMBLY);\n    plate();\n\n    // Egg: fetch it, cook it on the GRILL, plate it\n    go_to(FRIDGE);\n    pick_up(EGG);\n    \n\n    // Then assemble(EGGSILOG); and serve();\n    \n    return 0;\n}\n",
-			"do": "Finish the egg, then [b]assemble(EGGSILOG);[/b] and [b]serve();[/b]"},
-		{"topic": "int variables and %d", "check": "int",
-			"say": "A [b]variable[/b] stores a value. [b]int[/b] holds whole numbers; print it with [b]%d[/b] and put the variable after the quotes.",
-			"example": "int eggs = 3;\nprintf(\"Eggs: %d\\n\", eggs);",
-			"do": "Make an [b]int[/b] variable and print it with [b]%d[/b]."},
-		{"topic": "float and %.2f", "check": "float",
-			"say": "[b]float[/b] holds decimals, like prices. [b]%.2f[/b] prints it with 2 decimals. Kitchen bonus: when a program serves food, a variable named [b]price[/b] is what the customer pays (up to 25% over the menu).",
-			"example": "float price = 30.50;\nprintf(\"Price: %.2f\\n\", price);",
-			"do": "Make a [b]float[/b] price and print it with [b]%.2f[/b]."},
-		{"topic": "char and %c", "check": "char",
-			"say": "[b]char[/b] holds ONE letter in single quotes. Print it with [b]%c[/b].",
+			"say": "A customer wants [b]Eggsilog[/b] (rice + egg)! The rice part is done, but the 6 egg lines got mixed up. Put them in order.",
+			"starter": "int main() {\n    // Rice (done for you)\n    go_to(FRIDGE);\n    pick_up(RICE);\n    go_to(RICE_COOKER);\n    cook();\n    go_to(ASSEMBLY);\n    plate();\n\n    // Egg: these 6 lines are mixed up!\n    cook();\n    go_to(ASSEMBLY);\n    pick_up(EGG);\n    plate();\n    go_to(GRILL);\n    go_to(FRIDGE);\n\n    assemble(EGGSILOG);\n    serve();\n    return 0;\n}\n",
+			"hints": ["The egg needs the same 3 steps as the rice: [b]fetch[/b], [b]cook[/b], [b]plate[/b].",
+				"Start with [b]go_to(FRIDGE);[/b] and [b]pick_up(EGG);[/b]. Eggs cook on the [b]GRILL[/b].",
+				"go_to(FRIDGE);\npick_up(EGG);\ngo_to(GRILL);\ncook();\ngo_to(ASSEMBLY);\nplate();"],
+			"example": "go_to(FRIDGE);\npick_up(EGG);\ngo_to(GRILL);\ncook();\ngo_to(ASSEMBLY);\nplate();",
+			"answer": "int main() {\n    go_to(FRIDGE);\n    pick_up(RICE);\n    go_to(RICE_COOKER);\n    cook();\n    go_to(ASSEMBLY);\n    plate();\n    go_to(FRIDGE);\n    pick_up(EGG);\n    go_to(GRILL);\n    cook();\n    go_to(ASSEMBLY);\n    plate();\n    assemble(EGGSILOG);\n    serve();\n    return 0;\n}\n",
+			"quiz": {"q": "What has to happen right before [b]serve();[/b]?", "options": ["assemble(EGGSILOG); turns the plate into a dish", "go_to(FRIDGE);", "Nothing"], "answer": 0,
+				"why": "[b]assemble()[/b] makes the dish from what's on the plate; [b]serve()[/b] carries it out."},
+			"do": "Put the 6 egg lines in order: click a line, then [b]▲[/b] / [b]▼[/b] (or [b]Alt + ↑ / ↓[/b])."},
+		{"topic": "int variables", "check": "int", "mode": "fill",
+			"demo": {"say": "[b]Watch:[/b] a [b]variable[/b] is a labelled box. [b]eggs[/b] holds 5, and [b]%d[/b] in the text is replaced by its value.",
+				"code": "int main() {\n    int eggs = 5;\n    printf(\"Eggs left: %d\\n\", eggs);\n    return 0;\n}\n"},
+			"say": "Now the rice: fill in the blank so {who} says how much rice is left.",
+			"starter": "int main() {\n    int rice = 3;\n    printf(\"Rice left: %d\\n\", ____);\n    return 0;\n}\n",
+			"hints": ["[b]%d[/b] is a hole in the text. The value after the comma fills it.",
+				"The variable is called [b]rice[/b].",
+				"printf(\"Rice left: %d\\n\", rice);"],
+			"example": "int rice = 3;\nprintf(\"Rice left: %d\\n\", rice);",
+			"answer": "int main() {\n    int rice = 3;\n    printf(\"Rice left: %d\\n\", rice);\n    return 0;\n}\n",
+			"quiz": {"q": "[b]int rice = 3;[/b]  What does [b]printf(\"%d\", rice);[/b] print?", "options": ["3", "rice", "%d"], "answer": 0,
+				"why": "[b]%d[/b] is replaced by the VALUE in the box, not its name."},
+			"do": "Replace [b]____[/b] with the variable's name."},
+		{"topic": "float prices", "check": "float_changed", "mode": "change", "editable": [1, 1],
+			"say": "[b]float[/b] holds numbers with decimals, like prices, and [b]%.2f[/b] prints them with 2 decimals. Raise the Eggsilog price!",
+			"starter": "int main() {\n    float price = 30.50;\n    printf(\"Eggsilog costs %.2f\\n\", price);\n    return 0;\n}\n",
+			"hints": ["Only the number after the [b]=[/b] changes.",
+				"Keep the dot: [b]35.75[/b], not 35,75.",
+				"float price = 35.75;"],
+			"example": "float price = 35.75;\nprintf(\"Eggsilog costs %.2f\\n\", price);",
+			"answer": "int main() {\n    float price = 35.75;\n    printf(\"Eggsilog costs %.2f\\n\", price);\n    return 0;\n}\n",
+			"quiz": {"q": "What does [b]%.2f[/b] print for 35.5?", "options": ["35.50", "35", "35.5000"], "answer": 0,
+				"why": "[b].2[/b] means \"2 digits after the dot\"."},
+			"do": "Change the price to [b]35.75[/b]."},
+		{"topic": "char letters", "check": "char", "mode": "write",
+			"say": "[b]char[/b] holds ONE letter in single quotes, like [b]'L'[/b] for a large order. Print it with [b]%c[/b]. This time you write the lines.",
+			"starter": "int main() {\n    // Make a char called size that holds 'L',\n    // then printf it with %c\n    \n    return 0;\n}\n",
+			"hints": ["A char is one letter in [b]single[/b] quotes: [b]'L'[/b].",
+				"Two lines: [b]char size = 'L';[/b] then a printf with [b]%c[/b] and [b]size[/b] after the comma.",
+				"char size = 'L';\nprintf(\"Size: %c\\n\", size);"],
 			"example": "char size = 'L';\nprintf(\"Size: %c\\n\", size);",
-			"do": "Make a [b]char[/b] and print it with [b]%c[/b]."},
-		{"topic": "Arithmetic", "check": "math",
-			"say": "C does math with [b]+ - * /[/b] and [b]%[/b] (remainder). Use it right inside printf or store the result.",
-			"example": "int total = 30 * 2 + 40;\nprintf(\"Total: %d\\n\", total);",
-			"do": "Use [b]+ - * /[/b] or [b]%[/b] to calculate something and print it."},
-		{"topic": "++ and +=", "check": "incdec",
-			"say": "Keep score with shortcuts: [b]served++;[/b] adds 1 and [b]coins += 30;[/b] adds 30. Kitchen bonus: an int named [b]served[/b] is checked against the dishes your staff really served.",
+			"answer": "int main() {\n    char size = 'L';\n    printf(\"Size: %c\\n\", size);\n    return 0;\n}\n",
+			"quiz": {"q": "Which one is a correct char?", "options": ["'L'", "\"Large\"", "L"], "answer": 0,
+				"why": "A char is exactly ONE letter in single quotes."},
+			"do": "Make [b]char size = 'L';[/b] and print it with [b]%c[/b]."},
+		{"topic": "Math", "check": "math", "mode": "fill",
+			"say": "C does math with [b]+ - * /[/b]. Two plates of Eggsilog at 30 coins each: let C work out the total.",
+			"starter": "int main() {\n    int price = 30;\n    int plates = 2;\n    int total = price * ____;\n    printf(\"Total: %d coins\\n\", total);\n    return 0;\n}\n",
+			"hints": ["[b]*[/b] means \"times\". What do you multiply the price by?",
+				"The number of plates is stored in [b]plates[/b].",
+				"int total = price * plates;"],
+			"example": "int total = 30 * 2;\nprintf(\"Total: %d coins\\n\", total);",
+			"answer": "int main() {\n    int price = 30;\n    int plates = 2;\n    int total = price * plates;\n    printf(\"Total: %d coins\\n\", total);\n    return 0;\n}\n",
+			"quiz": {"q": "What is [b]7 % 3[/b]?", "options": ["1", "2", "21"], "answer": 0,
+				"why": "[b]%[/b] gives the remainder: 7 = 3 + 3 + [b]1[/b]."},
+			"do": "Replace [b]____[/b] so the total is price times plates."},
+		{"topic": "Counting with ++", "check": "incdec", "mode": "write",
+			"say": "Keep score: [b]served++;[/b] adds 1 to [b]served[/b]. Write that one line yourself.",
+			"starter": "int main() {\n    int served = 0;\n    // Jane served a customer: add 1 to served\n    \n    printf(\"Served: %d\\n\", served);\n    return 0;\n}\n",
+			"hints": ["[b]++[/b] after a variable adds 1 to it.",
+				"Write [b]served++;[/b] on the empty line.",
+				"served++;"],
 			"example": "int served = 0;\nserved++;\nprintf(\"Served: %d\\n\", served);",
-			"do": "Change a variable with [b]++[/b], [b]--[/b] or [b]+=[/b] and print it."},
-		{"topic": "Fix the bug!", "check": "fixbug",
-			"say": "Real coders spend lots of time fixing bugs. My helper wrote this receipt program, but it has [b]2 bugs[/b]. I put it in the editor: press [b]Run[/b], read the error in the Output, fix it, and run again.",
+			"answer": "int main() {\n    int served = 0;\n    served++;\n    printf(\"Served: %d\\n\", served);\n    return 0;\n}\n",
+			"quiz": {"q": "[b]served[/b] is 4. After [b]served++;[/b] it is...", "options": ["5", "4", "6"], "answer": 0,
+				"why": "[b]++[/b] adds exactly 1."},
+			"do": "Add 1 to [b]served[/b] with [b]++[/b]."},
+		{"topic": "Fix the bug!", "check": "fixbug", "mode": "fix",
+			"say": "Real coders fix bugs all the time. My helper's receipt program has [b]2 bugs[/b]. Press [b]Run[/b], read the red error, fix it, run again.",
 			"broken": "// Chef Miso's helper wrote this. It has 2 bugs!\nint main() {\n    int eggs = 2\n    float price = 30.50;\n    printf(\"Eggs: %d  Price: %d\\n\", eggs, price);\n    return 0;\n}\n",
+			"hints": ["Press Run first: the red error in the Output names the line.",
+				"Line 3 needs a [b];[/b] at the end. A float prints with [b]%.2f[/b], not %d.",
+				"int eggs = 2;\nprintf(\"Eggs: %d  Price: %.2f\\n\", eggs, price);"],
 			"example": "// Hints:\n// 1. Every statement ends with ;\n// 2. A float prints with %.2f, not %d",
-			"do": "Fix the 2 bugs in {who}'s program so it prints the eggs AND the price."},
+			"do": "Fix the 2 bugs so {who} prints the eggs AND the price."},
 	],
 	2: [
 		{"topic": "Comparing values", "check": "compare",
@@ -171,6 +245,11 @@ static func for_level(level: int) -> Array:
 	return QUESTS.get(level, [])
 
 
+## The program's code without spaces (the game adds it to the trace as "source").
+static func _src(trace: Dictionary) -> String:
+	return String(trace.get("source", "")).replace(" ", "")
+
+
 static func _n(trace: Dictionary, key: String) -> int:
 	return int(trace.get("stats", {}).get(key, 0))
 
@@ -187,6 +266,10 @@ static func met(check: String, trace: Dictionary) -> bool:
 			return _greets_player(all)
 		"fetch":
 			return _n(trace, "fn:go_to") + _n(trace, "fn:move_to") >= 1 and _n(trace, "fn:pick_up") >= 1
+		"fetch_rice":
+			return met("fetch", trace) and _src(trace).contains("pick_up(RICE)")
+		"float_changed":
+			return met("float", trace) and not _src(trace).contains("= 30.50")
 		"cook":
 			return _n(trace, "fn:cook") >= 1
 		"serve":
@@ -304,6 +387,12 @@ static func why_not(check: String, trace: Dictionary) -> String:
 			if _n(trace, "fn:go_to") + _n(trace, "fn:move_to") == 0:
 				return "Almost! Start with go_to(FRIDGE); so your staff walks to the fridge."
 			return "Almost! At the fridge, add pick_up(RICE); to grab the rice."
+		"fetch_rice":
+			if _n(trace, "fn:pick_up") == 0:
+				return "Almost! Keep go_to(FRIDGE); and pick_up(...); in the program."
+			return "Almost! Change EGG to RICE inside pick_up( )."
+		"float_changed":
+			return "Change the number after the = to 35.75 (keep the dot and the ;)."
 		"cook":
 			return "Almost! After go_to(RICE_COOKER); add cook(); (with the empty brackets and the ;)."
 		"serve":

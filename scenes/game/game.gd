@@ -1408,8 +1408,9 @@ func _process(delta: float) -> void:
 		if psign.visible != want_sign:
 			psign.visible = want_sign
 	# No staff upgrades mid-tutorial (the button returns after it).
+	# Staff upgrades live in Stats now (soft UI): the editor header stays short.
 	if programming_panel._upgrade:
-		programming_panel._upgrade.visible = not (guide and guide.is_touring())
+		programming_panel._upgrade.visible = false
 	# No customers walk in while Chef Miso's tour is on (the coding quests that
 	# follow it don't hold them back); the first one comes soon after.
 	if guide and guide.is_touring():
@@ -1683,6 +1684,8 @@ func _add_windows() -> void:
 		w.closed.connect(_on_panel_closed)
 	hud.window_requested.connect(_open_window)
 	hud.bug_quest_requested.connect(start_bug_quest)
+	hud.replay_requested.connect(start_replay_quest)
+	tutorial_window.practice_requested.connect(enter_practice)
 	stats_panel.staff_upgrade_requested.connect(offer_staff_upgrade)
 	programming_panel.upgrade_requested.connect(offer_staff_upgrade)
 
@@ -1716,7 +1719,7 @@ func _on_panel_closed() -> void:
 	# Closing the editor in the middle of a Fix-the-Bug quest pauses it: the
 	# staff member gets their own program back (the quest stays in the Quest Log).
 	if not _bug.is_empty():
-		_end_bug_quest("Bug quest paused: %s's own program is back. Try it again any time from the Quest Log." % _bug.staff.staff_name)
+		_end_bug_quest(("Replay stopped" if _bug.has("replay") else "Bug quest paused") + ": %s's own program is back. Try it again any time from the Quest Log." % _bug.staff.staff_name)
 
 
 # --- Fix-the-Bug quests (Quest Log, optional) -----------------------------------------
@@ -1728,6 +1731,9 @@ var _bug := {}
 
 ## Quest Log > Fix it: open the editor for a staff member with the buggy program.
 func start_bug_quest(id: String) -> void:
+	if GameState.practice_mode:
+		hud.show_toast("Leave the Practice kitchen first.")
+		return
 	var q: Dictionary = BugQuests.find(id)
 	if q.is_empty() or _staff_list().is_empty():
 		return
@@ -1777,8 +1783,55 @@ func tutorial_line_delay() -> float:
 	return 0.0
 
 
+## Quest Log > Replay: try a finished Chef Miso quest again (practice, no
+## reward). Uses the same "borrow the staff member's program" flow as the
+## Fix-the-Bug quests: their own program comes back afterwards.
+func start_replay_quest(k: int) -> void:
+	var lv: int = GameState.restaurant_level
+	var quests: Array = MisoQuests.for_level(lv)
+	if k < 0 or k >= quests.size() or _staff_list().is_empty():
+		return
+	if guide and guide.is_running():
+		hud.show_toast("Finish Chef Miso's tutorial first.")
+		return
+	var q: Dictionary = quests[k]
+	var pp = programming_panel
+	var staff: Staff = pp.staff if pp.visible and pp.staff else _staff_list()[0]
+	if not _bug.is_empty():
+		_end_bug_quest("")
+	var own: String = pp.code_edit.text if pp.visible and pp.staff == staff else staff.program_source
+	if staff.is_running():
+		staff.stop_program()
+	_bug = {"id": "replay:%d" % k, "level": lv, "staff": staff, "backup": own, "replay": k}
+	if not pp.visible or pp.staff != staff:
+		_open_programming_panel(staff)
+	var start: String = String(q.get("starter", "int main() {\n    \n    return 0;\n}\n"))
+	pp.code_edit.text = start
+	staff.program_source = start
+	var plain := func(t: String) -> String:
+		var r := RegEx.new()
+		r.compile("\\[/?[a-z_]+[^\\]]*\\]")
+		return r.sub(t, "", true)
+	hud.notify("Replay: %s" % q.topic, "%s\n%s" % [plain.call(String(q.say).replace("{who}", staff.staff_name)), plain.call(String(q.do).replace("{who}", staff.staff_name))],
+			load("res://assets/ui/windows/tutorial/mentor.png"), Color(0.95, 0.7, 0.25), 12.0)
+
+
 func _check_bug_run(staff: Node) -> void:
 	if _bug.is_empty() or staff != _bug.staff or _bug.get("done", false):
+		return
+	if _bug.has("replay"):
+		var rq: Dictionary = MisoQuests.for_level(int(_bug.level))[int(_bug.replay)]
+		if not bool(staff.run_trace.get("error", false)) and MisoQuests.met(rq.check, _trace_of(staff)):
+			hud.notify("Replay done! ✔", "%s   (practice: no coins, nothing changes)" % rq.topic,
+					load("res://assets/ui/windows/tutorial/mentor.png"), Color(0.35, 0.65, 0.35), 6.0)
+			var who2: String = staff.staff_name
+			var rid: String = _bug.id
+			_bug["done"] = true
+			get_tree().create_timer(2.5).timeout.connect(func():
+				if _bug.get("id", "") == rid and _bug.get("done", false):
+					_end_bug_quest("%s's own program is back." % who2))
+		elif not bool(staff.run_trace.get("error", false)):
+			hud.notify("Not quite yet", MisoQuests.why_not(rq.check, _trace_of(staff)), null, Color(0.55, 0.65, 0.9), 8.0)
 		return
 	var q: Dictionary = BugQuests.find(_bug.id)
 	if BugQuests.met(q.check, staff.run_trace):
@@ -2250,7 +2303,7 @@ var _miso_ok := {}         # staff name -> run_count seen meeting the quest once
 ## The current Chef Miso quest is done when any staff member's NEW run (Run
 ## pressed after the quest became current) uses its C idea.
 func _check_miso_quest(delta: float) -> void:
-	if not tutorials_enabled:
+	if not tutorials_enabled or GameState.practice_mode:
 		return
 	_miso_timer -= delta
 	if _miso_timer > 0.0:
@@ -2281,7 +2334,7 @@ func _check_miso_quest(delta: float) -> void:
 		if s.run_count <= int(_miso_runs.get(s.staff_name, 0)):
 			continue
 		var err := bool(s.run_trace.get("error", false))
-		var ok: bool = not err and MisoQuests.met(q.check, s.run_trace)
+		var ok: bool = not err and MisoQuests.met(q.check, _trace_of(s))
 		if ok and s.is_running() and _miso_ok.get(s.staff_name, -1) != s.run_count:
 			# Met while running: wait one more check, so a line that fails right
 			# after (cook() in the wrong place) doesn't pass the quest.
@@ -2290,6 +2343,8 @@ func _check_miso_quest(delta: float) -> void:
 		if ok:
 			if GameState.complete_miso_quest(lv, k):
 				hud.clear_notices("Chef Miso: not quite yet")
+				if guide and guide.is_touring() and guide.current_step().has("quest_index") and lv == 1:
+					return  # Chef Miso's box says "Quest done!" with the quick check
 				var left: int = MisoQuests.for_level(lv).size() - (k + 1)
 				hud.notify("Chef Miso Quest done!", "%s  ✔%s" % [q.topic, (("   Chef Miso has your next task." if guide and guide.is_touring() else "   Next quest is in your Quest Log.") if left > 0 else "   Level Challenge unlocked!")],
 					load("res://assets/ui/windows/tutorial/mentor.png"), Color(0.95, 0.7, 0.25), 5.0)
@@ -2301,9 +2356,20 @@ func _check_miso_quest(delta: float) -> void:
 			if err:
 				continue
 			hud.clear_notices("Chef Miso: not quite yet")
-			hud.notify("Chef Miso: not quite yet", MisoQuests.why_not(q.check, s.run_trace),
+			if guide and guide.is_touring() and guide.has_method("feedback"):
+				guide.feedback(MisoQuests.why_not(q.check, _trace_of(s)))
+				continue
+			hud.notify("Chef Miso: not quite yet", MisoQuests.why_not(q.check, _trace_of(s)),
 				load("res://assets/ui/windows/tutorial/mentor.png"), Color(0.55, 0.65, 0.9), 8.0)
 
+
+
+## A staff member's last run, plus its code (some quests check what was written,
+## like "change EGG to RICE").
+func _trace_of(s: Node) -> Dictionary:
+	var tr: Dictionary = s.run_trace.duplicate()
+	tr["source"] = String(s.program_source)
+	return tr
 
 
 ## Pause menu > Replay tutorial: Chef Miso's tour of this level again.
@@ -2363,3 +2429,72 @@ func on_run_finished(staff: Node) -> void:
 	for pair in SHIFT_IDEAS:
 		if int(st.get(pair[0], 0)) > 0:
 			_shift.ideas[pair[1]] = true
+
+
+
+# --- Practice kitchen (Lessons > Practice kitchen) ---------------------------------
+# No customers, no timer, free ingredients, nothing saved or counted. Staff
+# programs are lent out and come back when the player leaves.
+
+const PRACTICE_STARTER := "int main() {\n    // Try anything here: it's free!\n    go_to(FRIDGE);\n    pick_up(RICE);\n    \n    return 0;\n}\n"
+var _practice := {}
+
+
+func enter_practice() -> void:
+	if GameState.practice_mode:
+		return
+	if guide and guide.is_running():
+		hud.show_toast("Finish Chef Miso's tutorial first.")
+		return
+	if not _bug.is_empty():
+		_end_bug_quest("")
+	GameState.save_now()  # the real restaurant is safe on disk
+	var programs := {}
+	for st in _staff_list():
+		programs[st.staff_name] = st.program_source
+		if st.is_running():
+			st.stop_program()
+	_practice = {"money": GameState.money, "unlimited": GameState.unlimited_ingredients,
+		"customers": customers_enabled, "programs": programs, "stats": GameState.to_save()}
+	GameState.practice_mode = true
+	GameState.unlimited_ingredients = true
+	customers_enabled = false
+	tutorial_window.close()
+	hud.clear_notices("Replay")
+	hud.clear_notices("Fix the Bug")
+	hud.set_practice(true, leave_practice)
+	if not _staff_list().is_empty():
+		var st: Staff = _staff_list()[0]
+		st.program_source = PRACTICE_STARTER
+		_open_programming_panel(st)
+		programming_panel.code_edit.text = PRACTICE_STARTER
+		programming_panel.console.text = ""
+		programming_panel._clear_marks()
+
+
+func leave_practice() -> void:
+	if not GameState.practice_mode:
+		return
+	for st in _staff_list():
+		if st.is_running():
+			st.stop_program()
+		if _practice.programs.has(st.staff_name):
+			st.program_source = _practice.programs[st.staff_name]
+	if programming_panel.visible and programming_panel.staff:
+		programming_panel.code_edit.text = programming_panel.staff.program_source
+	# Put back what practice may have touched (coins, sales counters, stock).
+	var snap: Dictionary = _practice.stats
+	GameState.money = int(_practice.money)
+	GameState.money_changed.emit(GameState.money)
+	if snap.has("level_sales"):
+		GameState.level_sales = Dictionary(snap.level_sales).duplicate(true)
+	if snap.has("inventory"):
+		GameState.inventory = Dictionary(snap.inventory).duplicate(true)
+		GameState.inventory_changed.emit()
+	GameState.unlimited_ingredients = bool(_practice.unlimited)
+	customers_enabled = bool(_practice.customers)
+	GameState.practice_mode = false
+	_practice = {}
+	GameState.stats_changed.emit()
+	hud.set_practice(false, Callable())
+	hud.show_toast("Back in your restaurant. Your staff have their own programs again.")

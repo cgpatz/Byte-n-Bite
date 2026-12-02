@@ -55,7 +55,7 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(k, k))
 	var rect := Rect2(-w / 2.0, -h, w, h)
 	var cream := Color(1.0, 0.97, 0.9)
-	var ink := Paper.INK
+	var ink := Paper.DARK  # dark text on the cream bubble
 	# Tail: from the bubble's bottom edge toward the target (or straight down).
 	var d := _target_dir()
 	var tx := clampf(d.x * 0.25, -w / 2.0 + 14.0, w / 2.0 - 14.0) if d != Vector2.ZERO else -6.0

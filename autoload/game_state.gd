@@ -62,7 +62,7 @@ var manager_name := "Manager"
 ## The manager's look, picked on the New Game screen (assets/character/...).
 ## "cat" is the original manager; the others are in assets/character/managers/.
 const MANAGER_LOOKS := [
-	["cat", "Cat"], ["shiba", "Shiba"], ["panda", "Panda"],
+	["cat", "Neko"], ["shiba", "Shiba"], ["panda", "Panda"],
 	["bunny", "Bunny"], ["frog", "Frog"], ["bear", "Bear"],
 ]
 var manager_look := "cat"
@@ -96,6 +96,8 @@ var lesson_pages_done: Array = []
 var guides_done: Array = []
 ## Chef Miso's C coding quests finished per restaurant level: {"1": 3} = first 3 done.
 var quest_progress := {}
+## Tutorial playtest numbers per quest ("L1 Q3": {runs, hints, secs, quiz_misses}).
+var tutorial_stats := {}
 ## Chosen on New Game: true = "I know some C" (Chef Miso gives a short tour).
 var short_tour := false
 ## Level challenges finished, e.g. ["1:count", "1:receipt"] (systems/challenges/level_challenges.gd).
@@ -124,6 +126,8 @@ var deliveries: Array = []
 var crates: Array = []
 ## Tests / Admin: ingredients never run out (not saved).
 var unlimited_ingredients := false
+## Practice kitchen (Lessons > Practice kitchen): nothing is saved or counted.
+var practice_mode := false
 signal inventory_changed
 signal market_changed
 signal deliveries_changed
@@ -201,6 +205,7 @@ func reset() -> void:
 	lesson_pages_done = []
 	guides_done = []
 	quest_progress = {}
+	tutorial_stats = {}
 	short_tour = false
 	challenges_done = []
 	level_sales = {}
@@ -246,7 +251,7 @@ func to_save() -> Dictionary:
 		"deliveries": deliveries, "crates": crates,
 		"cafe_step": cafe_step, "customers_lost": customers_lost,
 		"clean_plates": clean_plates, "dirty_plates": dirty_plates, "free_staff_upgrades": free_staff_upgrades,
-		"tutorials_seen": tutorials_seen, "lesson_stars": lesson_stars, "lesson_pages_done": lesson_pages_done, "guides_done": guides_done, "quest_progress": quest_progress, "short_tour": short_tour, "challenges_done": challenges_done, "level_sales": level_sales, "goals_reached": goals_reached, "todays_special": todays_special,
+		"tutorials_seen": tutorials_seen, "lesson_stars": lesson_stars, "lesson_pages_done": lesson_pages_done, "guides_done": guides_done, "quest_progress": quest_progress, "tutorial_stats": tutorial_stats, "short_tour": short_tour, "challenges_done": challenges_done, "level_sales": level_sales, "goals_reached": goals_reached, "todays_special": todays_special,
 	}
 
 
@@ -296,6 +301,7 @@ func from_save(d: Dictionary) -> void:
 	for t in d.get("guides_done", d.get("tutorials_seen", [])):
 		guides_done.append(int(t))
 	quest_progress = Dictionary(d.get("quest_progress", {})).duplicate()
+	tutorial_stats = Dictionary(d.get("tutorial_stats", {})).duplicate(true)
 	short_tour = bool(d.get("short_tour", false))
 	library_slots = new_library()
 	if d.has("library_slots"):
@@ -332,7 +338,7 @@ func from_save(d: Dictionary) -> void:
 
 ## Saves to the current slot (does nothing in Admin Runs or without a slot).
 func save_now() -> bool:
-	if admin_mode or SaveManager.current_slot < 0:
+	if admin_mode or practice_mode or SaveManager.current_slot < 0:
 		return false
 	return SaveManager.save_game(SaveManager.current_slot, to_save(), save_meta())
 

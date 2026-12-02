@@ -75,6 +75,7 @@ func _build() -> void:
 	Art.image(frame, "stats/stall_icon.png", Vector2(224, 684))
 	_restaurant = Art.label(frame, "", Vector2(282, 680), 22, Art.INK, true)
 	_restaurant_name = Art.label(frame, "", Vector2(282, 714), 20, Art.INK_SOFT)
+	_build_change_look()
 	_served_total = _stat_tile(Vector2(220, 776), "dishes served", true)
 	_coins_total = _stat_tile(Vector2(444, 776), "coins earned", false)
 
@@ -274,3 +275,104 @@ func _show_portrait() -> void:
 	_portrait.stretch_mode = TextureRect.STRETCH_SCALE
 	_portrait.size = s * k
 	_portrait.position = Vector2((128 - s.x * k) / 2.0, 168 - s.y * k + 16)
+
+
+
+# --- Change look: pick another manager character (free, any time) -------------------
+
+const Paper := preload("res://scenes/ui/common/paper.gd")
+var _look_pop: PanelContainer
+var _look_pick := ""
+var _look_btns: Array[Button] = []
+var _look_use: Button
+
+
+func _build_change_look() -> void:
+	var b := Art.button(frame, "Change look", Rect2(516, 352, 156, 56), false, 20)
+	b.tooltip_text = "Pick another manager character (free, any time)"
+	b.pressed.connect(_open_look_picker)
+
+
+func _open_look_picker() -> void:
+	if is_instance_valid(_look_pop):
+		_look_pop.queue_free()
+	_look_pick = GameState.manager_look
+	_look_btns.clear()
+	_look_pop = PanelContainer.new()
+	_look_pop.add_theme_stylebox_override("panel", Paper.panel(Vector4(36, 44, 36, 28)))
+	_look_pop.position = Vector2(560, 290)
+	frame.add_child(_look_pop)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 18)
+	_look_pop.add_child(v)
+	v.add_child(Paper.label("Change look", 36, Paper.RED, true))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	v.add_child(row)
+	for entry in GameState.MANAGER_LOOKS:
+		var look: String = entry[0]
+		var b := Paper.button("", false, 20)
+		b.custom_minimum_size = Vector2(150, 200)
+		b.set_meta("look", look)
+		var col := VBoxContainer.new()
+		col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		col.set_anchors_preset(Control.PRESET_FULL_RECT)
+		col.alignment = BoxContainer.ALIGNMENT_CENTER
+		b.add_child(col)
+		var pic := TextureRect.new()
+		var sheet: Texture2D = GameState.manager_texture(look)
+		var at := AtlasTexture.new()
+		at.atlas = sheet
+		at.region = Rect2(0, 0, 16, sheet.get_height() / 4.0)
+		pic.texture = at
+		pic.custom_minimum_size = Vector2(80, 120)
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		col.add_child(pic)
+		var l := Paper.label(entry[1], 22, Paper.INK, true)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		col.add_child(l)
+		b.pressed.connect(func():
+			_look_pick = look
+			_paint_looks())
+		row.add_child(b)
+		_look_btns.append(b)
+	v.add_child(Paper.label("Chef hat unlocks at Manager Lv 10 (coming soon)", 20, Paper.INK_SOFT))
+	var foot := HBoxContainer.new()
+	foot.alignment = BoxContainer.ALIGNMENT_END
+	foot.add_theme_constant_override("separation", 12)
+	v.add_child(foot)
+	var cancel := Paper.button("Cancel", false, 22)
+	cancel.custom_minimum_size = Vector2(150, 60)
+	cancel.pressed.connect(func(): _look_pop.queue_free())
+	foot.add_child(cancel)
+	_look_use = Paper.button("Use", true, 22)
+	_look_use.custom_minimum_size = Vector2(200, 60)
+	_look_use.pressed.connect(_use_look)
+	foot.add_child(_look_use)
+	_paint_looks()
+
+
+func _paint_looks() -> void:
+	var label := ""
+	for b in _look_btns:
+		var on: bool = b.get_meta("look") == _look_pick
+		Paper.style_button(b, on, 20)
+		if on:
+			for e in GameState.MANAGER_LOOKS:
+				if e[0] == _look_pick:
+					label = e[1]
+	_look_use.text = "Use %s" % label
+
+
+func _use_look() -> void:
+	GameState.manager_look = _look_pick
+	var g := get_tree().get_first_node_in_group("game_root")
+	if g and g.get("manager") and g.manager.has_method("apply_look"):
+		g.manager.apply_look()
+	_show_portrait()
+	_look_pop.queue_free()
+	GameState.save_now()
