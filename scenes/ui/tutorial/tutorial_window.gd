@@ -114,13 +114,17 @@ func _build() -> void:
 	sheet.add_theme_stylebox_override("panel", cover)
 	frame.add_child(sheet)
 	add_title_card("library/title_paper.png", "C Lessons", Vector2(184, 64))
-	add_close_button(Vector2(1572, 66))
+	add_close_button(Vector2(1592, 52))
+	close_button.custom_minimum_size = Vector2(152, 56)
+	close_button.size = Vector2(152, 56)
 	Paper.style_button(close_button, false, 28)
 	var tx := 184 + maxf(Art.size_of("library/title_paper.png").x, 300) + 40
-	_mode_tabs.append(_btn(frame, "Lessons", Rect2(tx, 80, 220, 68), true, 26))
-	_mode_tabs.append(_btn(frame, "Kitchen Functions", Rect2(tx + 236, 80, 330, 68), false, 26))
+	# Tabs end before Close (x 1592) so nothing overlaps.
+	tx = minf(tx, 1580.0 - 784.0)
+	_mode_tabs.append(_btn(frame, "Lessons", Rect2(tx, 72, 190, 60), true, 22))
+	_mode_tabs.append(_btn(frame, "Kitchen Functions", Rect2(tx + 202, 72, 300, 60), false, 22))
 	# Practice kitchen: try commands with no customers, no timer, free ingredients.
-	var practice := _btn(frame, "Practice kitchen ▸", Rect2(tx + 600, 80, 300, 68), false, 24)
+	var practice := _btn(frame, "Practice kitchen ▸", Rect2(tx + 514, 72, 270, 60), false, 22)
 	practice.tooltip_text = "No customers, no timer, free ingredients. Nothing here changes your restaurant."
 	practice.pressed.connect(func(): practice_requested.emit())
 	for i in _mode_tabs.size():
@@ -150,7 +154,7 @@ func _show_mode(m: int) -> void:
 	_lessons_root.visible = m == Mode.LESSONS
 	_functions_root.visible = m == Mode.FUNCTIONS
 	for i in _mode_tabs.size():
-		Paper.style_button(_mode_tabs[i], i == m, 26)
+		Paper.style_button(_mode_tabs[i], i == m, 22)
 	if m == Mode.FUNCTIONS:
 		_entries = Reference.entries()
 		_fill_entries()
@@ -170,9 +174,13 @@ func _build_lessons() -> void:
 		var b := Button.new()
 		b.position = Vector2(204, 244 + i * 88)
 		b.size = Vector2(400, 80)
+		b.custom_minimum_size = Vector2(400, 80)
+		# Long titles never push past the card's border: trim with "…".
+		b.clip_text = true
+		b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		b.focus_mode = Control.FOCUS_NONE
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.add_theme_font_size_override("font_size", 20)
+		b.add_theme_font_size_override("font_size", 19)
 		b.add_theme_constant_override("outline_size", 0)
 		b.pressed.connect(_show_lesson.bind(i, 0))
 		root.add_child(b)
@@ -336,8 +344,9 @@ func _style_lesson_buttons() -> void:
 		var b := _lesson_buttons[j]
 		var open := _lesson_unlocked(j)
 		var st: Array = _stars(j)
-		var stars := "   ★ %d/%d" % [st[0], st[1]] if open and st[1] > 0 else ""
-		b.text = "Level %d · %s%s\n%s" % [lj.level, lj.title, stars, lj.concept if open else "Unlocks at Restaurant Level %d" % lj.level]
+		var stars := "  ★ %d/%d" % [st[0], st[1]] if open and st[1] > 0 else ""
+		b.text = "Lv %d · %s%s\n%s" % [lj.level, lj.title, stars, lj.concept if open else "Unlocks at Restaurant Lv %d" % lj.level]
+		b.tooltip_text = "Level %d · %s%s\n%s" % [lj.level, lj.title, stars, lj.concept if open else "Unlocks at Restaurant Level %d" % lj.level]
 		b.disabled = not open
 		var on := j == _lesson
 		var sty := Art.style("recipe_book/row_selected.png", [2, 2, 2, 2], Vector4(16, 6, 10, 6)) if on else StyleBoxEmpty.new()

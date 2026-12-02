@@ -41,7 +41,9 @@ var _headers: Array[Label] = []
 func _build() -> void:
 	Art.panel(frame, "library/board.png", Rect2(152, 40, 1616, 1000), [6, 6, 6, 6], true)
 	add_title_card("stats/title_paper.png", "Stats", Vector2(184, 64))
-	add_close_button(Vector2(1572, 66))
+	add_close_button(Vector2(1592, 52))
+	close_button.custom_minimum_size = Vector2(152, 56)
+	close_button.size = Vector2(152, 56)
 
 	# Profile card.
 	Art.panel(frame, "stats/profile_card.png", Rect2(184, 184, 496, 832), [2, 2, 4, 4])
@@ -72,16 +74,17 @@ func _build() -> void:
 	frame.add_child(_exp_fill)
 	Art.image(_exp_fill, "stats/exp_bar_full.png", Vector2.ZERO)
 	_total_exp = Art.label(frame, "", Vector2(228, 634), 18, Art.INK_SOFT, false, 400, HORIZONTAL_ALIGNMENT_RIGHT)
-	Art.image(frame, "stats/stall_icon.png", Vector2(224, 684))
-	_restaurant = Art.label(frame, "", Vector2(282, 680), 22, Art.INK, true)
-	_restaurant_name = Art.label(frame, "", Vector2(282, 714), 20, Art.INK_SOFT)
+	Art.image(frame, "stats/stall_icon.png", Vector2(224, 668))
+	_restaurant = Art.label(frame, "", Vector2(282, 664), 22, Art.INK, true)
+	_restaurant_name = Art.label(frame, "", Vector2(282, 698), 20, Art.INK_SOFT)
+	_served_total = _stat_tile(Vector2(220, 748), "dishes served", true)
+	_coins_total = _stat_tile(Vector2(444, 748), "coins earned", false)
 	_build_change_look()
-	_served_total = _stat_tile(Vector2(220, 776), "dishes served", true)
-	_coins_total = _stat_tile(Vector2(444, 776), "coins earned", false)
 
 	# Ledger pages: restaurant dishes, Café drinks, Café pastries.
 	for i in PAGES.size():
-		var b := Art.button(frame, PAGES[i], Rect2(712 + i * 258, 112, 246, 60), false, 22)
+		# Tabs sit in the title row, left of Close (no overlap); placed in _place_tabs().
+		var b := Art.button(frame, PAGES[i], Rect2(712 + i * 212, 56, 200, 56), false, 20)
 		b.pressed.connect(func():
 			_page = i
 			_refresh())
@@ -123,6 +126,22 @@ func _on_stats_changed() -> void:
 		_refresh()
 
 
+## The Café tabs only show once the Café exists; the visible tabs are packed
+## from the left of the ledger.
+func _place_tabs() -> void:
+	var x := 712.0
+	for i in _page_buttons.size():
+		var b: Button = _page_buttons[i]
+		var cafe_tab: bool = String(PAGES[i]).begins_with("Café")
+		b.visible = not cafe_tab or GameState.cafe_step > 0
+		if not b.visible:
+			if _page == i:
+				_page = 0
+			continue
+		b.position = Vector2(x, 56)
+		x += 212.0
+
+
 func _refresh() -> void:
 	var gs = GameState
 	# Profile.
@@ -144,8 +163,9 @@ func _refresh() -> void:
 	# Ledger rows.
 	for c in _rows.get_children():
 		c.queue_free()
+	_place_tabs()
 	for i in _page_buttons.size():
-		Art.set_button_look(_page_buttons[i], i == _page, 22)
+		Art.set_button_look(_page_buttons[i], i == _page, 20)
 	var heads: Array = STAFF_HEADERS if _page == STAFF_PAGE else DISH_HEADERS
 	var staff_page := _page == STAFF_PAGE
 	for i in _headers.size():
@@ -165,7 +185,7 @@ func _refresh() -> void:
 		tip.add_theme_font_size_override("font_size", 22)
 		tip.add_theme_color_override("font_color", Art.INK_SOFT)
 		tip.add_theme_constant_override("outline_size", 0)
-		tip.text = "Each level: +6% walking speed, 5% faster work, +3% coins on dishes they serve. At Lv 10 pick a role: Chef (cooks faster), Barista (Café brewing faster), Cashier (+20% coins) or Waiter (walks faster, customers wait longer). You can also upgrade from a staff member's code editor."
+		tip.text = "Each level: +6% walking speed, 5% faster work, +3% coins on dishes they serve. At Lv 10 pick a role: Chef (cooks faster), Barista (Café brewing faster), Cashier (+20% coins) or Waiter (walks faster, customers wait longer). Upgrade staff here with the button on their row."
 		return
 	var keys: Array = Kitchen.restaurant_menu()
 	if _page > 0:
@@ -249,7 +269,7 @@ func _add_staff_row(i: int, entry: Dictionary) -> void:
 	var cost: int = GameState.staff_upgrade_cost(n)
 	var block: String = GameState.staff_upgrade_block(n)
 	var label := "Max" if cost <= 0 else ("Mgr Lv %d" % (lv + 1) if block != "" else ("FREE" if GameState.free_staff_upgrades > 0 else "%d" % cost))
-	var b := Art.button(row, label, Rect2(862, 4, 150, 48), cost > 0 and block == "" and GameState.can_upgrade_staff(n), 24)
+	var b := Art.button(row, label, Rect2(842, 4, 170, 48), cost > 0 and block == "" and GameState.can_upgrade_staff(n), 19)
 	b.focus_mode = Control.FOCUS_NONE
 	b.disabled = cost <= 0 or block != ""
 	b.tooltip_text = block if block != "" else ("Upgrade %s to Lv %d for %d coins" % [n, lv + 1, cost] if cost > 0 else "Max level")
@@ -288,7 +308,9 @@ var _look_use: Button
 
 
 func _build_change_look() -> void:
-	var b := Art.button(frame, "Change look", Rect2(516, 352, 156, 56), false, 20)
+	# Under the two stat tiles, full width of the card (it used to squeeze in
+	# beside the portrait frame).
+	var b := Art.button(frame, "Change look", Rect2(220, 936, 424, 56), false, 20)
 	b.tooltip_text = "Pick another manager character (free, any time)"
 	b.pressed.connect(_open_look_picker)
 
