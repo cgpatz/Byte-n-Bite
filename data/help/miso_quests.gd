@@ -138,57 +138,150 @@ const QUESTS := {
 			"example": "// Hints:\n// 1. Every statement ends with ;\n// 2. A float prints with %.2f, not %d",
 			"do": "Fix the 2 bugs so {who} prints the eggs AND the price."},
 	],
+	# Levels 2-3 (Dec 3): Watch -> Try -> Check like Level 1 (see the notes there).
 	2: [
-		{"topic": "Comparing values", "check": "compare",
-			"say": "[b]== != < > <= >=[/b] compare two values and give 1 (true) or 0 (false). [b]==[/b] compares; one [b]=[/b] stores.",
+		{"topic": "Comparing values", "check": "compare_true", "mode": "change", "editable": [1, 1],
+			"demo": {"say": "[b]Watch:[/b] [b]eggs > 2[/b] asks a question. C answers [b]1[/b] for yes (true) and [b]0[/b] for no (false).",
+				"code": "int main() {\n    int eggs = 3;\n    printf(\"More than 2 eggs? %d\\n\", eggs > 2);\n    return 0;\n}\n"},
+			"say": "Here {who} has only 1 egg, so the answer is 0. Change the number of eggs so the answer becomes [b]1[/b].",
+			"starter": "int main() {\n    int eggs = 1;\n    printf(\"More than 2 eggs? %d\\n\", eggs > 2);\n    return 0;\n}\n",
+			"hints": ["The question is [b]eggs > 2[/b]: is eggs bigger than 2?",
+				"Change the 1 in [b]int eggs = 1;[/b] to a number bigger than 2.",
+				"int eggs = 5;"],
 			"example": "int eggs = 3;\nprintf(\"%d\\n\", eggs > 2);",
-			"do": "Compare two values with [b]==[/b], [b]<[/b], [b]>[/b]... and run it."},
-		{"topic": "if", "check": "if",
-			"say": "[b]if[/b] runs its block only when the condition is true.",
-			"example": "int order = take_order();\nif (order == EGGSILOG) {\n    printf(\"Eggsilog!\\n\");\n}",
-			"do": "Write an [b]if[/b] statement and run it."},
-		{"topic": "if / else", "check": "else",
-			"say": "[b]else[/b] runs when the condition is false, so exactly one of the two blocks runs.",
-			"example": "if (holding() == NOTHING) {\n    printf(\"Free hands\\n\");\n} else {\n    printf(\"Busy\\n\");\n}",
-			"do": "Write an [b]if[/b] with an [b]else[/b] and run it."},
-		{"topic": "How many plates?", "check": "quantity",
-			"say": "Some customers order more than one plate! After [b]take_order()[/b], [b]order_quantity()[/b] tells you how many (1, 2 or 3). Store it, then let [b]if[/b] decide how many to cook.",
-			"example": "int order = take_order();\nint n = order_quantity();\nprintf(\"%d x %s\\n\", n, order);\nif (n >= 2) {\n    printf(\"Big order!\\n\");\n}",
-			"do": "Store [b]order_quantity()[/b] in a variable and use it in an [b]if[/b]."},
-		{"topic": "else if", "check": "elseif",
-			"say": "[b]else if[/b] checks another condition. The first true one wins.",
-			"example": "int order = take_order();\nif (order == EGGSILOG) {\n    printf(\"E\\n\");\n} else if (order == HOTSILOG) {\n    printf(\"H\\n\");\n} else {\n    printf(\"?\\n\");\n}",
-			"do": "Write an [b]if / else if / else[/b] chain and run it."},
-		{"topic": "&& and ||", "check": "logic",
-			"say": "Join conditions: [b]&&[/b] (and) needs both true, [b]||[/b] (or) needs one.",
-			"example": "int order = take_order();\nif (order == EGGSILOG || order == HOTSILOG) {\n    printf(\"Silog!\\n\");\n}",
-			"do": "Use [b]&&[/b] or [b]||[/b] in a condition and run it."},
-		{"topic": "switch", "check": "switch",
-			"say": "[b]switch[/b] matches one value against [b]case[/b] labels. End each case with [b]break;[/b] and add a [b]default:[/b].",
-			"example": "int order = take_order();\nswitch (order) {\n    case EGGSILOG:\n        printf(\"E\\n\");\n        break;\n    default:\n        printf(\"?\\n\");\n}",
-			"do": "Write a [b]switch[/b] with a [b]case[/b] and a [b]default[/b] and run it."},
+			"answer": "int main() {\n    int eggs = 5;\n    printf(\"More than 2 eggs? %d\\n\", eggs > 2);\n    return 0;\n}\n",
+			"quiz": {"q": "Which one [b]compares[/b] eggs with 3?", "options": ["eggs == 3", "eggs = 3", "eggs := 3"], "answer": 0,
+				"why": "Two equals signs [b]==[/b] compare. One [b]=[/b] stores a value."},
+			"do": "Make the answer 1 (true)."},
+		{"topic": "if", "check": "if_ran", "mode": "fill",
+			"demo": {"say": "[b]Watch:[/b] [b]if[/b] runs its block only when the condition is true. eggs is 0, so {who} says it.",
+				"code": "int main() {\n    int eggs = 0;\n    if (eggs == 0) {\n        printf(\"No eggs!\\n\");\n    }\n    return 0;\n}\n"},
+			"say": "The rice is gone. Fill in the condition so {who} warns you when [b]rice is 0[/b].",
+			"starter": "int main() {\n    int rice = 0;\n    if (____) {\n        printf(\"Out of rice! Buy more.\\n\");\n    }\n    return 0;\n}\n",
+			"hints": ["The condition is a question with a yes / no answer.",
+				"Ask \"is rice equal to 0?\" with two equals signs.",
+				"if (rice == 0) {"],
+			"example": "int rice = 0;\nif (rice == 0) {\n    printf(\"Out of rice! Buy more.\\n\");\n}",
+			"answer": "int main() {\n    int rice = 0;\n    if (rice == 0) {\n        printf(\"Out of rice! Buy more.\\n\");\n    }\n    return 0;\n}\n",
+			"quiz": {"q": "rice is 5. Does [b]if (rice == 0) { ... }[/b] run its block?", "options": ["No: 5 == 0 is false", "Yes, always", "Only once"], "answer": 0,
+				"why": "The block runs only when the condition is true."},
+			"do": "Replace [b]____[/b] with the condition [b]rice is 0[/b]."},
+		{"topic": "if / else", "check": "else", "mode": "fill",
+			"say": "[b]else[/b] is the \"otherwise\" block: exactly one of the two runs. Fill in the missing word.",
+			"starter": "int main() {\n    int eggs = 0;\n    if (eggs > 0) {\n        printf(\"Cook the eggs\\n\");\n    } ____ {\n        printf(\"Buy more eggs\\n\");\n    }\n    return 0;\n}\n",
+			"hints": ["One word means \"otherwise\" in C.",
+				"It's [b]else[/b].",
+				"} else {"],
+			"example": "if (eggs > 0) {\n    printf(\"Cook the eggs\\n\");\n} else {\n    printf(\"Buy more eggs\\n\");\n}",
+			"answer": "int main() {\n    int eggs = 0;\n    if (eggs > 0) {\n        printf(\"Cook the eggs\\n\");\n    } else {\n        printf(\"Buy more eggs\\n\");\n    }\n    return 0;\n}\n",
+			"quiz": {"q": "eggs is 0. Which line prints?", "options": ["Buy more eggs", "Cook the eggs", "Both lines"], "answer": 0,
+				"why": "0 > 0 is false, so the [b]else[/b] block runs instead."},
+			"do": "Replace [b]____[/b] with the missing word."},
+		{"topic": "How many plates?", "check": "quantity", "mode": "write",
+			"say": "Some customers order 2 or 3 plates! [b]order_quantity()[/b] tells you how many. Write the [b]if[/b] yourself this time.",
+			"starter": "int main() {\n    int order = take_order();\n    int n = order_quantity();\n    // if n is 2 or more, printf \"Big order!\"\n    \n    return 0;\n}\n",
+			"hints": ["\"2 or more\" is [b]n >= 2[/b].",
+				"if (n >= 2) { ... } with a printf inside the braces.",
+				"if (n >= 2) {\n    printf(\"Big order!\\n\");\n}"],
+			"example": "int order = take_order();\nint n = order_quantity();\nif (n >= 2) {\n    printf(\"Big order!\\n\");\n}",
+			"answer": "int main() {\n    int order = take_order();\n    int n = order_quantity();\n    if (n >= 2) {\n        printf(\"Big order!\\n\");\n    }\n    return 0;\n}\n",
+			"quiz": {"q": "n is 3. Is [b]n >= 2[/b] true?", "options": ["Yes", "No", "Only when n is 2"], "answer": 0,
+				"why": "[b]>=[/b] means \"greater than or equal\": 3 is greater than 2."},
+			"do": "Write an [b]if[/b] that prints [b]Big order![/b] when n is 2 or more."},
+		{"topic": "else if", "check": "elseif", "mode": "fill",
+			"say": "More than two choices? [b]else if[/b] checks another condition. The first true one wins. Fill in the blank.",
+			"starter": "int main() {\n    int order = HOTSILOG;\n    if (order == EGGSILOG) {\n        printf(\"Fry an egg\\n\");\n    } ____ (order == HOTSILOG) {\n        printf(\"Grill a hotdog\\n\");\n    } else {\n        printf(\"Ask the chef\\n\");\n    }\n    return 0;\n}\n",
+			"hints": ["It's two words: \"otherwise, if...\".",
+				"Write [b]else if[/b] before the condition.",
+				"} else if (order == HOTSILOG) {"],
+			"example": "int order = HOTSILOG;\nif (order == EGGSILOG) {\n    printf(\"Fry an egg\\n\");\n} else if (order == HOTSILOG) {\n    printf(\"Grill a hotdog\\n\");\n} else {\n    printf(\"Ask the chef\\n\");\n}",
+			"answer": "int main() {\n    int order = HOTSILOG;\n    if (order == EGGSILOG) {\n        printf(\"Fry an egg\\n\");\n    } else if (order == HOTSILOG) {\n        printf(\"Grill a hotdog\\n\");\n    } else {\n        printf(\"Ask the chef\\n\");\n    }\n    return 0;\n}\n",
+			"quiz": {"q": "order is TOCILOG. Which line prints?", "options": ["Ask the chef", "Fry an egg", "Grill a hotdog"], "answer": 0,
+				"why": "Neither condition is true, so the last [b]else[/b] runs."},
+			"do": "Replace [b]____[/b] so the second check runs when the first one is false."},
+		{"topic": "&& and ||", "check": "logic_or", "mode": "change", "editable": [3, 3],
+			"say": "[b]&&[/b] means AND (both must be true), [b]||[/b] means OR (one is enough). There's no egg, so nothing prints. Change it so {who} cooks if there's rice [b]or[/b] eggs.",
+			"starter": "int main() {\n    int rice = 2;\n    int eggs = 0;\n    if (rice > 0 && eggs > 0) {\n        printf(\"Something to cook!\\n\");\n    }\n    return 0;\n}\n",
+			"hints": ["Right now BOTH must be above 0. You want \"one is enough\".",
+				"Swap [b]&&[/b] for [b]||[/b] (two vertical bars, above Enter).",
+				"if (rice > 0 || eggs > 0) {"],
+			"example": "int rice = 2;\nint eggs = 0;\nif (rice > 0 || eggs > 0) {\n    printf(\"Something to cook!\\n\");\n}",
+			"answer": "int main() {\n    int rice = 2;\n    int eggs = 0;\n    if (rice > 0 || eggs > 0) {\n        printf(\"Something to cook!\\n\");\n    }\n    return 0;\n}\n",
+			"quiz": {"q": "[b]rice > 0 && eggs > 0[/b] is true when...", "options": ["both are above 0", "one of them is above 0", "never"], "answer": 0,
+				"why": "[b]&&[/b] needs BOTH sides true; [b]||[/b] needs just one."},
+			"do": "Change [b]&&[/b] to [b]||[/b]."},
+		{"topic": "switch", "check": "switch", "mode": "write",
+			"say": "[b]switch[/b] matches one value against [b]case[/b] labels, and [b]default:[/b] catches everything else. This switch has no default yet: add one.",
+			"starter": "int main() {\n    int order = TOCILOG;\n    switch (order) {\n        case EGGSILOG:\n            printf(\"Fry an egg\\n\");\n            break;\n        \n    }\n    return 0;\n}\n",
+			"hints": ["[b]default:[/b] runs when no case matches, like a final else.",
+				"On the empty line: [b]default:[/b], then a printf, then [b]break;[/b]",
+				"default:\n    printf(\"Ask the chef\\n\");\n    break;"],
+			"example": "int order = TOCILOG;\nswitch (order) {\n    case EGGSILOG:\n        printf(\"Fry an egg\\n\");\n        break;\n    default:\n        printf(\"Ask the chef\\n\");\n        break;\n}",
+			"answer": "int main() {\n    int order = TOCILOG;\n    switch (order) {\n        case EGGSILOG:\n            printf(\"Fry an egg\\n\");\n            break;\n        default:\n            printf(\"Ask the chef\\n\");\n            break;\n    }\n    return 0;\n}\n",
+			"quiz": {"q": "What does [b]break;[/b] do in a switch?", "options": ["Stops, so the next case doesn't run too", "Restarts the program", "Throws the dish away"], "answer": 0,
+				"why": "Without [b]break;[/b] C keeps going into the next case."},
+			"do": "Add a [b]default:[/b] that prints something and ends with [b]break;[/b]."},
 	],
 	3: [
-		{"topic": "while", "check": "while",
-			"say": "[b]while[/b] repeats its block as long as the condition is true. Change something inside so it ends!",
-			"example": "int i = 0;\nwhile (i < 3) {\n    printf(\"Round %d\\n\", i);\n    i++;\n}",
-			"do": "Write a [b]while[/b] loop that runs at least once."},
-		{"topic": "do / while", "check": "do_while",
-			"say": "[b]do / while[/b] runs the block first, then checks, so it always runs at least once.",
-			"example": "int i = 0;\ndo {\n    i++;\n} while (i < 3);\nprintf(\"%d\\n\", i);",
-			"do": "Write a [b]do / while[/b] loop and run it."},
-		{"topic": "for", "check": "for",
-			"say": "[b]for[/b] keeps start, condition and step together: perfect for counting.",
-			"example": "for (int i = 0; i < 3; i++) {\n    printf(\"Plate %d\\n\", i);\n}",
-			"do": "Write a [b]for[/b] loop and run it."},
-		{"topic": "Nested loops", "check": "nested",
-			"say": "A loop inside a loop: the inner loop runs fully for every round of the outer one.",
-			"example": "for (int t = 0; t < 2; t++) {\n    for (int s = 0; s < 3; s++) {\n        printf(\"%d-%d\\n\", t, s);\n    }\n}",
-			"do": "Put a loop inside another loop and run it."},
-		{"topic": "break and continue", "check": "break_continue",
-			"say": "[b]break[/b] leaves a loop early; [b]continue[/b] skips to the next round.",
-			"example": "for (int i = 0; i < 10; i++) {\n    if (i == 3) {\n        break;\n    }\n    printf(\"%d\\n\", i);\n}",
-			"do": "Use [b]break[/b] or [b]continue[/b] inside a loop and run it."},
+		{"topic": "while", "check": "while5", "mode": "change", "editable": [2, 2],
+			"demo": {"say": "[b]Watch:[/b] [b]while[/b] repeats its block as long as the condition is true. [b]i++[/b] counts up, so it stops after 3 rounds.",
+				"code": "int main() {\n    int i = 0;\n    while (i < 3) {\n        printf(\"Round %d\\n\", i);\n        i++;\n    }\n    return 0;\n}\n"},
+			"say": "Busy shift! Change the loop so {who} does [b]5 rounds[/b] (Round 0 to Round 4).",
+			"starter": "int main() {\n    int i = 0;\n    while (i < 3) {\n        printf(\"Round %d\\n\", i);\n        i++;\n    }\n    return 0;\n}\n",
+			"hints": ["The loop keeps going while [b]i < 3[/b]. Which number decides when it stops?",
+				"Change 3 to 5.",
+				"while (i < 5) {"],
+			"example": "int i = 0;\nwhile (i < 5) {\n    printf(\"Round %d\\n\", i);\n    i++;\n}",
+			"answer": "int main() {\n    int i = 0;\n    while (i < 5) {\n        printf(\"Round %d\\n\", i);\n        i++;\n    }\n    return 0;\n}\n",
+			"quiz": {"q": "What happens if you forget [b]i++;[/b]?", "options": ["The loop never ends", "It runs once", "It runs 3 times anyway"], "answer": 0,
+				"why": "i stays 0, so [b]i < 5[/b] is always true. (The game stops loops that never end.)"},
+			"do": "Make the loop run 5 rounds."},
+		{"topic": "do / while", "check": "do_while", "mode": "fill",
+			"say": "[b]do / while[/b] runs the block FIRST, then checks, so it always runs at least once. Fill in the blank.",
+			"starter": "int main() {\n    int cups = 0;\n    do {\n        cups++;\n        printf(\"Coffee cup %d\\n\", cups);\n    } ____ (cups < 3);\n    return 0;\n}\n",
+			"hints": ["The check comes after the block, with the same word as a normal loop.",
+				"It's [b]while[/b], and the line ends with [b];[/b]",
+				"} while (cups < 3);"],
+			"example": "int cups = 0;\ndo {\n    cups++;\n} while (cups < 3);\nprintf(\"%d\\n\", cups);",
+			"answer": "int main() {\n    int cups = 0;\n    do {\n        cups++;\n        printf(\"Coffee cup %d\\n\", cups);\n    } while (cups < 3);\n    return 0;\n}\n",
+			"quiz": {"q": "A [b]do / while[/b] loop always runs at least...", "options": ["once", "zero times", "twice"], "answer": 0,
+				"why": "The block runs before the condition is checked."},
+			"do": "Replace [b]____[/b] to finish the do / while."},
+		{"topic": "for", "check": "for", "mode": "fill",
+			"demo": {"say": "[b]Watch:[/b] [b]for[/b] keeps the start ([b]int i = 0[/b]), the condition ([b]i < 3[/b]) and the step ([b]i++[/b]) on one line.",
+				"code": "int main() {\n    for (int i = 0; i < 3; i++) {\n        printf(\"Plate %d\\n\", i);\n    }\n    return 0;\n}\n"},
+			"say": "Your turn: fill in the condition so {who} sets [b]4 tables[/b] (0 to 3).",
+			"starter": "int main() {\n    for (int t = 0; ____; t++) {\n        printf(\"Set table %d\\n\", t);\n    }\n    return 0;\n}\n",
+			"hints": ["The middle part says how long to keep going.",
+				"Keep going while t is less than 4.",
+				"for (int t = 0; t < 4; t++) {"],
+			"example": "for (int t = 0; t < 4; t++) {\n    printf(\"Set table %d\\n\", t);\n}",
+			"answer": "int main() {\n    for (int t = 0; t < 4; t++) {\n        printf(\"Set table %d\\n\", t);\n    }\n    return 0;\n}\n",
+			"quiz": {"q": "How many times does [b]for (int i = 0; i < 3; i++)[/b] run?", "options": ["3", "2", "4"], "answer": 0,
+				"why": "i is 0, 1, 2: three rounds. At 3, [b]i < 3[/b] is false."},
+			"do": "Replace [b]____[/b] with the condition."},
+		{"topic": "Nested loops", "check": "nested", "mode": "write",
+			"say": "A loop inside a loop: the inner one runs fully for every round of the outer one. Write the inner loop for the seats.",
+			"starter": "int main() {\n    for (int t = 1; t <= 2; t++) {\n        // a for loop for seats s = 1 to 3 that prints \"Table t seat s\"\n        \n    }\n    return 0;\n}\n",
+			"hints": ["The inner loop looks like the outer one, with [b]s[/b] instead of t.",
+				"for (int s = 1; s <= 3; s++) { ... } with a printf of t and s inside.",
+				"for (int s = 1; s <= 3; s++) {\n    printf(\"Table %d seat %d\\n\", t, s);\n}"],
+			"example": "for (int t = 1; t <= 2; t++) {\n    for (int s = 1; s <= 3; s++) {\n        printf(\"Table %d seat %d\\n\", t, s);\n    }\n}",
+			"answer": "int main() {\n    for (int t = 1; t <= 2; t++) {\n        for (int s = 1; s <= 3; s++) {\n            printf(\"Table %d seat %d\\n\", t, s);\n        }\n    }\n    return 0;\n}\n",
+			"quiz": {"q": "The outer loop runs 2 times, the inner 3 times. How many lines print?", "options": ["6", "5", "3"], "answer": 0,
+				"why": "3 seats for each of the 2 tables: 2 × 3 = 6."},
+			"do": "Write the inner [b]for[/b] loop for the seats."},
+		{"topic": "break and continue", "check": "break_continue", "mode": "fill",
+			"say": "[b]break;[/b] leaves a loop early. There are only 3 meals left: stop serving when [b]i[/b] goes past the stock.",
+			"starter": "int main() {\n    int stock = 3;\n    for (int i = 1; i <= 10; i++) {\n        if (i > stock) {\n            ____\n        }\n        printf(\"Serve customer %d\\n\", i);\n    }\n    return 0;\n}\n",
+			"hints": ["One word leaves the loop right away.",
+				"It's [b]break;[/b] (with the ;).",
+				"break;"],
+			"example": "for (int i = 1; i <= 10; i++) {\n    if (i > 3) {\n        break;\n    }\n    printf(\"Serve customer %d\\n\", i);\n}",
+			"answer": "int main() {\n    int stock = 3;\n    for (int i = 1; i <= 10; i++) {\n        if (i > stock) {\n            break;\n        }\n        printf(\"Serve customer %d\\n\", i);\n    }\n    return 0;\n}\n",
+			"quiz": {"q": "What does [b]continue;[/b] do?", "options": ["Skips to the next round", "Ends the loop", "Ends the program"], "answer": 0,
+				"why": "[b]continue;[/b] skips the rest of this round; [b]break;[/b] ends the whole loop."},
+			"do": "Replace [b]____[/b] so the loop stops."},
 	],
 	4: [
 		{"topic": "Arrays", "check": "array",
@@ -250,6 +343,14 @@ static func _src(trace: Dictionary) -> String:
 	return String(trace.get("source", "")).replace(" ", "")
 
 
+## Everything printf printed in the run.
+static func _printed(trace: Dictionary) -> String:
+	var all := ""
+	for p in trace.get("printfs", []):
+		all += String(p.get("text", ""))
+	return all
+
+
 static func _n(trace: Dictionary, key: String) -> int:
 	return int(trace.get("stats", {}).get(key, 0))
 
@@ -268,6 +369,14 @@ static func met(check: String, trace: Dictionary) -> bool:
 			return _n(trace, "fn:go_to") + _n(trace, "fn:move_to") >= 1 and _n(trace, "fn:pick_up") >= 1
 		"fetch_rice":
 			return met("fetch", trace) and _src(trace).contains("pick_up(RICE)")
+		"compare_true":
+			return _n(trace, "compare") >= 1 and _printed(trace).contains("? 1")
+		"if_ran":
+			return _n(trace, "if") >= 1 and not printfs.is_empty()
+		"logic_or":
+			return _n(trace, "logic") >= 1 and not printfs.is_empty() and _src(trace).contains("||")
+		"while5":
+			return _n(trace, "while") >= 1 and _printed(trace).contains("Round 4")
 		"float_changed":
 			return met("float", trace) and not _src(trace).contains("= 30.50")
 		"cook":
@@ -387,6 +496,16 @@ static func why_not(check: String, trace: Dictionary) -> String:
 			if _n(trace, "fn:go_to") + _n(trace, "fn:move_to") == 0:
 				return "Almost! Start with go_to(FRIDGE); so your staff walks to the fridge."
 			return "Almost! At the fridge, add pick_up(RICE); to grab the rice."
+		"compare_true":
+			return "Make eggs bigger than 2, so eggs > 2 is true and prints 1."
+		"if_ran":
+			if _n(trace, "if") == 0:
+				return "Keep the if (...) { } and put a condition in the brackets."
+			return "The if didn't run its block: the condition should be true when rice is 0 (rice == 0)."
+		"logic_or":
+			return "Use || (OR) between the two checks, so one in stock is enough."
+		"while5":
+			return "The loop should print Round 0 to Round 4: change the 3 in while (i < 3)."
 		"fetch_rice":
 			if _n(trace, "fn:pick_up") == 0:
 				return "Almost! Keep go_to(FRIDGE); and pick_up(...); in the program."

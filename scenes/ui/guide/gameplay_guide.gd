@@ -193,7 +193,7 @@ func _next_step() -> void:
 		pp.set_locked_frame("")
 	if st.has("demo"):
 		_start_demo(String(st.demo))
-	elif st.has("quest_index") and _level == 1 and pp.visible:
+	elif st.has("quest_index") and pp.visible:
 		_apply_frame(st)
 	if st.get("load_eggsilog", false):
 		var qs: Array = MisoQuests.for_level(_level)
@@ -226,7 +226,7 @@ func _next_step() -> void:
 	_more.text = "Space = next" if _waiting_click else "Do the task to continue"
 	if _next_btn:
 		_next_btn.visible = _waiting_click
-		_skip_btn.visible = _level == 1 or not st.has("quest_index")
+		_skip_btn.visible = _level <= 3 or not st.has("quest_index")
 	if _ex_btn:
 		# The hint ladder (Level 1 quests with hints), or the old example peek.
 		var hs: Array = st.get("hints", [])
@@ -362,7 +362,7 @@ func _apply_frame(st: Dictionary) -> void:
 ## The editor was opened again (tab or E) during a quest: lock its lines again.
 func _on_editor_opened() -> void:
 	var st: Dictionary = current_step()
-	if st.has("quest_index") and _level == 1 and not st.has("demo"):
+	if st.has("quest_index") and not st.has("demo"):
 		_apply_frame(st)
 
 
@@ -1145,18 +1145,18 @@ func _walkthrough_steps(level: int) -> Array:
 				{"load_eggsilog": true, "say": "You did it! Customers are coming: they all order [b]Today's Special[/b]. I put your [b]Eggsilog[/b] program back in %s's editor: press [b]E[/b] on her and [b]Run[/b] it for each customer. Stuck later? [b]Lessons[/b] ([b]T[/b]) explain every C idea." % who, "point": "special"},
 			]
 		2:
+			# Dec 3: like Level 1, short intro, then Watch -> Try -> Check quests.
 			return [
-				{"say": "Welcome to the [b]Small Diner[/b]! [b]John[/b] joins your kitchen, so two staff can cook at once (give him a program too). Customers now choose from the [b]whole menu[/b], so there's no more Today's Special."},
-				{"say": "New customers show a [b]?[/b] bubble. Someone has to ask first: [b]take_order()[/b] walks over and returns the dish they want. Then use [b]if / else[/b] to cook the right one."},
-				{"say": "Food can [b]burn[/b] now: [b]is_burnt()[/b] tells you, and [b]trash()[/b] throws it away. New dishes are in the [b]Recipe Book[/b] ([b]R[/b])."},
-				{"do": "Press [b]T[/b] for Lesson 2: Making Decisions.", "say": "Press [b]T[/b] for your next lesson.", "until": "lessons", "point": "hud:tutorial"},
+				{"say": "Welcome to the [b]Small Diner[/b]! [b]John[/b] joins your kitchen. Customers now choose from the [b]whole menu[/b], so your staff must [b]decide[/b] what to cook. That's what [b]if / else[/b] is for."},
+				{"say": "New customers show a [b]?[/b] bubble: [b]take_order()[/b] asks them and returns the dish they want. Food can [b]burn[/b] now: [b]is_burnt()[/b] tells you, [b]trash()[/b] throws it away."},
+				{"quests_here": true},
+				{"say": "Decisions done! Customers are coming: use [b]take_order()[/b] and [b]if / else[/b] to cook what each one wants (new dishes are in the Recipe Book, [b]R[/b]). [b]Lessons[/b] ([b]T[/b]) has the whole chapter.", "point": "goals"},
 			]
 		3:
 			return [
-				{"say": "Welcome to the [b]Neighborhood Cafe[/b]! It's busier now, so your staff should work [b]all shift long[/b]. That's what [b]loops[/b] are for."},
-				{"say": "Teamwork time: a waiter can [b]take_order()[/b] and [b]post_order()[/b] the ticket, and a cook loops on [b]check_counter()[/b] to make it. Tickets show on the Order board.", "point": "board"},
-				{"say": "[b]stock(INGREDIENT)[/b] tells you how many are left, and [b]doneness()[/b] / [b]flip()[/b] help you cook just right."},
-				{"do": "Press [b]T[/b] for Lesson 3: Loops.", "say": "Let's learn loops! Press [b]T[/b].", "until": "lessons", "point": "hud:tutorial"},
+				{"say": "Welcome to the [b]Neighborhood Cafe[/b]! It's busier now, so your staff should keep working [b]all shift long[/b] instead of one dish per Run. That's what [b]loops[/b] are for."},
+				{"quests_here": true},
+				{"say": "Loops done! Try a waiter that loops [b]take_order()[/b] + [b]post_order()[/b], and a cook that loops [b]check_counter()[/b]. [b]stock()[/b], [b]doneness()[/b] and [b]flip()[/b] help too. [b]Lessons[/b] ([b]T[/b]) explains them.", "point": "board"},
 			]
 		4:
 			return [

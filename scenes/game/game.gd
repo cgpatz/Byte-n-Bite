@@ -1778,7 +1778,7 @@ func _end_bug_quest(toast: String) -> void:
 ## Slow motion while Chef Miso teaches Level 1: each line waits a moment, so the
 ## highlighted line and what the staff member does can be followed.
 func tutorial_line_delay() -> float:
-	if guide and guide.is_running() and GameState.restaurant_level == 1 and not GameState.short_tour:
+	if guide and guide.is_running() and GameState.restaurant_level <= 3 and not GameState.short_tour:
 		return 0.45
 	return 0.0
 
@@ -2343,7 +2343,7 @@ func _check_miso_quest(delta: float) -> void:
 		if ok:
 			if GameState.complete_miso_quest(lv, k):
 				hud.clear_notices("Chef Miso: not quite yet")
-				if guide and guide.is_touring() and guide.current_step().has("quest_index") and lv == 1:
+				if guide and guide.is_touring() and guide.current_step().has("quest_index") and lv <= 3:
 					return  # Chef Miso's box says "Quest done!" with the quick check
 				var left: int = MisoQuests.for_level(lv).size() - (k + 1)
 				hud.notify("Chef Miso Quest done!", "%s  ✔%s" % [q.topic, (("   Chef Miso has your next task." if guide and guide.is_touring() else "   Next quest is in your Quest Log.") if left > 0 else "   Level Challenge unlocked!")],

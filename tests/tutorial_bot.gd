@@ -19,14 +19,22 @@ func wait(t: float) -> void:
 func _ready() -> void:
 	out = OS.get_user_data_dir() + "/tutorial_bot/"
 	DirAccess.make_dir_recursive_absolute(out)
+	# LV=2 (environment) plays the Level 2 tutorial instead, with the earlier levels done.
+	var lv := int(OS.get_environment("LV")) if OS.get_environment("LV") != "" else 1
 	GameState.reset()
+	if lv > 1:
+		GameState.restaurant_level = lv
+		for e in range(1, lv):
+			GameState.guides_done.append(e)
+			GameState.tutorials_seen.append(e)
+			GameState.quest_progress[str(e)] = MQ.for_level(e).size()
 	GameState.manager_name = "Chris"
 	GameState.game_name = "Chris's Kitchen"
 	var g = GAME.instantiate(); add_child(g)
 	await wait(2.5)
 	var guide = g.guide
 	var pp = g.programming_panel
-	var quests: Array = MQ.for_level(1)
+	var quests: Array = MQ.for_level(lv)
 	var t0 := Time.get_ticks_msec()
 	var seen := {}
 	var guard := 0
@@ -60,7 +68,7 @@ func _ready() -> void:
 				g._open_programming_panel(g._staff_list()[0])
 				await wait(0.6)
 			"demo":
-				if first and int(st.qn) in [0, 3]:
+				if first and int(st.qn) in [0, 3] and lv == 1:
 					await wait(1.5)
 					await shot("t%02d_watch_q%d" % [int(st.qn) * 3 + 1, int(st.qn) + 1])
 				await wait(1.0)
@@ -68,7 +76,7 @@ func _ready() -> void:
 				var q: Dictionary = st.quiz
 				if first and int(st.qn) == 0:
 					await wait(1.0)
-					await shot("t03_check_q1")
+					await shot("L%d_t03_check_q1" % lv)
 				var right := String(q.options[int(q.answer)])
 				for b in guide._quiz_box.get_children():
 					if b.text == right:
@@ -86,9 +94,8 @@ func _ready() -> void:
 						g._open_programming_panel(g._staff_list()[0])
 						await wait(0.5)
 					await wait(1.2)
-					if k in [0, 2, 3]:
-						await shot("t%02d_try_q%d" % [k * 3 + 2, k + 1])
-					if k == 0:
+					await shot("L%d_q%d_try" % [lv, k + 1])
+					if k == 0 and lv == 1:
 						# A beginner's mistakes first: run twice without the name.
 						for n in 2:
 							pp._on_run_pressed()
@@ -99,11 +106,11 @@ func _ready() -> void:
 						guide._toggle_example()
 						await wait(0.8)
 						await shot("t02c_hint2")
-					if k == 2:
+					if k == 2 and lv == 1:
 						pp._on_run_pressed()   # blank still there
 						await wait(0.6)
 						await shot("t08b_blank_message")
-					if k == 3:
+					if k == 3 and lv == 1:
 						pp.code_edit.set_caret_line(15)
 						pp.move_caret_line(true)
 						await wait(0.4)
@@ -122,7 +129,7 @@ func _ready() -> void:
 				else:
 					await wait(0.5)
 	print("TUTORIAL END guard=", guard, " time=", (Time.get_ticks_msec() - t0) / 1000.0, "s")
-	print("quest progress: ", GameState.miso_progress(1), "/", quests.size())
+	print("quest progress: ", GameState.miso_progress(lv), "/", quests.size())
 	print("stats: ", GameState.tutorial_stats)
 	await wait(1.0)
 	await shot("t99_after")
