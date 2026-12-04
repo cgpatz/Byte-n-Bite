@@ -1,6 +1,7 @@
 extends Control
-## New Game: 3 steps (Names · Your manager · C experience), one question group
-## per step. The LAYOUT and LOOK live in NewGame.tscn and the project theme
+## New Game on ONE screen (UI phase 2): names and C experience on the left,
+## the manager cards on the right, Start at the bottom. (It used to be 3 steps;
+## the three pages from NewGame.tscn are simply placed side by side.) The LAYOUT and LOOK live in NewGame.tscn and the project theme
 ## (WoodPanel, HeaderLabel, StartButton = the chosen card); this script only
 ## switches pages, fills the manager cards and checks the names.
 
@@ -57,7 +58,43 @@ func _ready() -> void:
 				exp_hint.text = EXP_HINTS[_new_to_c]
 			_paint_choices())
 	exp_hint.text = EXP_HINTS[_new_to_c]
+	_one_screen()
 	_show_step(0)
+
+
+## Puts the three pages side by side: left = names + C experience, right = manager.
+func _one_screen() -> void:
+	var holder: Control = pages[0].get_parent()
+	var vbox := holder.get_parent()
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 48)
+	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	vbox.add_child(row)
+	vbox.move_child(row, holder.get_index())
+	holder.hide()
+	var left := VBoxContainer.new()
+	left.add_theme_constant_override("separation", 28)
+	left.custom_minimum_size.x = 560
+	row.add_child(left)
+	for pg in [pages[0], pages[2]]:
+		pg.reparent(left)
+	pages[1].reparent(row)
+	for pg in pages:
+		pg.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		pg.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		pg.show()
+		var gap := pg.get_node_or_null("Gap1")
+		if gap:
+			gap.custom_minimum_size.y = 4
+	(pages[0].get_node("Heading") as Label).text = "Your name and restaurant"
+	for b in [new_to_c_button, know_c_button]:
+		b.custom_minimum_size.y = 60
+	for b in _look_buttons:
+		b.custom_minimum_size = Vector2(220, 156)
+	marker.hide()
+	step_label.text = "Tip: press Enter in the restaurant name box to start."
+	var panel := vbox.get_parent() as Control
+	panel.custom_minimum_size = Vector2(1460, 0)
 
 
 ## One card per manager look (the first frame of each walk sheet).
@@ -115,7 +152,7 @@ func _paint_choices() -> void:
 			# Card names are child labels: dark on the gold card, cream on wood.
 			for l in b.find_children("*", "Label", true, false):
 				l.add_theme_color_override("font_color", Color(0.2, 0.11, 0.05) if b.button_pressed else Color(1, 0.93, 0.8))
-				l.add_theme_constant_override("outline_size", 0 if b.button_pressed else 6)
+				l.add_theme_constant_override("outline_size", 0)
 
 
 func _paint_marker() -> void:
@@ -138,16 +175,13 @@ func _paint_marker() -> void:
 
 
 func _show_step(i: int) -> void:
-	step = clampi(i, 0, pages.size() - 1)
-	for j in pages.size():
-		pages[j].visible = j == step
-	_paint_marker()
-	step_label.text = "Step %d of %d" % [step + 1, pages.size()]
-	back_button.text = "Back" if step > 0 else "Cancel"
-	start_button.text = "Start" if step == pages.size() - 1 else "Next"
+	# One screen: always "step 0" (the name is checked when Start is pressed).
+	step = 0
+	back_button.text = "Cancel"
+	start_button.text = "Start ▸"
 	error_label.text = ""
 	_refresh()
-	if step == 0:
+	if i >= 0:
 		manager_name_edit.grab_focus.call_deferred()
 	elif step == 1:
 		for b in _look_buttons:
@@ -171,17 +205,11 @@ func _on_next() -> void:
 			return
 		if game_name_edit.text.strip_edges() == "":
 			game_name_edit.text = ("%s's Kitchen" % manager_name_edit.text.strip_edges()).left(MAX_LEN)
-	if step < pages.size() - 1:
-		_show_step(step + 1)
-		return
 	_on_start_pressed()
 
 
 func _on_back() -> void:
-	if step == 0:
-		close()
-	else:
-		_show_step(step - 1)
+	close()
 
 
 func _on_start_pressed() -> void:

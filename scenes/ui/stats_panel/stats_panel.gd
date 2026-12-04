@@ -59,12 +59,12 @@ func _build() -> void:
 	_portrait.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	window.add_child(_portrait)
-	_name = Art.label(frame, "", Vector2(200, 436), 34, Art.INK, false, 456, HORIZONTAL_ALIGNMENT_CENTER, Art.serif())
-	_manager = Art.label(frame, "", Vector2(200, 478), 20, Art.INK_SOFT, false, 456, HORIZONTAL_ALIGNMENT_CENTER)
+	_name = Art.label(frame, "", Vector2(200, 436), 34, Art.SOFT_TEXT, false, 456, HORIZONTAL_ALIGNMENT_CENTER, Art.serif())
+	_manager = Art.label(frame, "", Vector2(200, 478), 20, Art.SOFT_MUTED, false, 456, HORIZONTAL_ALIGNMENT_CENTER)
 	Art.panel(frame, "recipe_book/badge_level.png", Rect2(340, 514, 176, 44), [2, 2, 2, 2])
 	_level = Art.label(frame, "", Vector2(340, 518), 24, Art.CREAM, true, 176, HORIZONTAL_ALIGNMENT_CENTER)
-	Art.label(frame, "EXP", Vector2(228, 566), 19, Art.RED_HEAD, true)
-	_exp_text = Art.label(frame, "", Vector2(428, 566), 19, Art.INK, true, 200, HORIZONTAL_ALIGNMENT_RIGHT)
+	Art.label(frame, "EXP", Vector2(228, 566), 19, Art.SOFT_HEAD, true)
+	_exp_text = Art.label(frame, "", Vector2(428, 566), 19, Art.SOFT_TEXT, true, 200, HORIZONTAL_ALIGNMENT_RIGHT)
 	Art.image(frame, "stats/exp_bar_empty.png", Vector2(228, 600))
 	_exp_fill = Control.new()
 	_exp_fill.clip_contents = true
@@ -73,10 +73,10 @@ func _build() -> void:
 	_exp_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	frame.add_child(_exp_fill)
 	Art.image(_exp_fill, "stats/exp_bar_full.png", Vector2.ZERO)
-	_total_exp = Art.label(frame, "", Vector2(228, 634), 18, Art.INK_SOFT, false, 400, HORIZONTAL_ALIGNMENT_RIGHT)
+	_total_exp = Art.label(frame, "", Vector2(228, 634), 18, Art.SOFT_MUTED, false, 400, HORIZONTAL_ALIGNMENT_RIGHT)
 	Art.image(frame, "stats/stall_icon.png", Vector2(224, 668))
-	_restaurant = Art.label(frame, "", Vector2(282, 664), 22, Art.INK, true)
-	_restaurant_name = Art.label(frame, "", Vector2(282, 698), 20, Art.INK_SOFT)
+	_restaurant = Art.label(frame, "", Vector2(282, 664), 22, Art.SOFT_TEXT, true)
+	_restaurant_name = Art.label(frame, "", Vector2(282, 698), 20, Art.SOFT_MUTED)
 	_served_total = _stat_tile(Vector2(220, 748), "dishes served", true)
 	_coins_total = _stat_tile(Vector2(444, 748), "coins earned", false)
 	_build_change_look()
@@ -183,7 +183,7 @@ func _refresh() -> void:
 		tip.size = Vector2(900, 0)
 		tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		tip.add_theme_font_size_override("font_size", 22)
-		tip.add_theme_color_override("font_color", Art.INK_SOFT)
+		tip.add_theme_color_override("font_color", Art.SOFT_MUTED)
 		tip.add_theme_constant_override("outline_size", 0)
 		tip.text = "Each level: +6% walking speed, 5% faster work, +3% coins on dishes they serve. At Lv 10 pick a role: Chef (cooks faster), Barista (Café brewing faster), Cashier (+20% coins) or Waiter (walks faster, customers wait longer). Upgrade staff here with the button on their row."
 		return
@@ -208,11 +208,11 @@ func _add_row(i: int, dish: String) -> void:
 	var ty := 12.0
 	if locked:
 		Art.image(row, "recipe_book/lock.png", Vector2(16, 10))
-		Art.label(row, d.title, Vector2(68, ty), 22, Art.INK_LOCKED)
+		Art.label(row, d.title, Vector2(68, ty), 22, Art.SOFT_LOCKED)
 		var badge := Panel.new()
 		var st := StyleBoxFlat.new()
-		st.bg_color = Color(0.91, 0.86, 0.76)
-		st.border_color = Color(0.62, 0.52, 0.42)
+		st.bg_color = Color("2a1d15")
+		st.border_color = Color("57453a")
 		st.set_border_width_all(4)
 		st.shadow_color = Color(0.62, 0.52, 0.42, 0.6)
 		st.shadow_offset = Vector2(0, 4)
@@ -224,9 +224,9 @@ func _add_row(i: int, dish: String) -> void:
 		var tag := "Restaurant Lv %d" % d.level
 		if d.has("cafe") and GameState.restaurant_level >= d.level:
 			tag = "Café locked" if GameState.cafe_step < 1 else "Café set %d" % d.cafe
-		Art.label(row, tag, Vector2(516, 13), 17, Art.INK_SOFT, true, 240, HORIZONTAL_ALIGNMENT_CENTER)
-		Art.label(row, str(d.price), Vector2(764, ty), 22, Art.INK_LOCKED, false, 150, HORIZONTAL_ALIGNMENT_CENTER)
-		Art.label(row, "–", Vector2(886, ty), 22, Art.INK_LOCKED, false, 120, HORIZONTAL_ALIGNMENT_CENTER)
+		Art.label(row, tag, Vector2(516, 13), 17, Art.SOFT_MUTED, true, 240, HORIZONTAL_ALIGNMENT_CENTER)
+		Art.label(row, str(d.price), Vector2(764, ty), 22, Art.SOFT_LOCKED, false, 150, HORIZONTAL_ALIGNMENT_CENTER)
+		Art.label(row, "–", Vector2(886, ty), 22, Art.SOFT_LOCKED, false, 120, HORIZONTAL_ALIGNMENT_CENTER)
 		return
 	var count := int(GameState.dishes_served.get(dish, 0))
 	var icon := TextureRect.new()
@@ -238,11 +238,11 @@ func _add_row(i: int, dish: String) -> void:
 	icon.size = Vector2(52, 44)
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(icon)
-	Art.label(row, d.title, Vector2(68, ty), 22, Art.INK, true)
-	Art.label(row, str(count), Vector2(536, ty - 2), 25, Art.INK, true, 200, HORIZONTAL_ALIGNMENT_CENTER)
+	Art.label(row, d.title, Vector2(68, ty), 22, Art.SOFT_TEXT, true)
+	Art.label(row, str(count), Vector2(536, ty - 2), 25, Art.SOFT_TEXT, true, 200, HORIZONTAL_ALIGNMENT_CENTER)
 	Art.image(row, "recipe_book/coin.png", Vector2(784, 10))
-	Art.label(row, str(d.price), Vector2(828, ty), 22, Art.INK, true)
-	Art.label(row, str(count * int(d.price)), Vector2(886, ty), 22, Art.INK, true, 120, HORIZONTAL_ALIGNMENT_CENTER)
+	Art.label(row, str(d.price), Vector2(828, ty), 22, Art.SOFT_TEXT, true)
+	Art.label(row, str(count * int(d.price)), Vector2(886, ty), 22, Art.SOFT_TEXT, true, 120, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 ## One staff member on the Staff page: name, bonuses, level, Upgrade button.
@@ -260,12 +260,12 @@ func _add_staff_row(i: int, entry: Dictionary) -> void:
 	dot.size = Vector2(20, 20)
 	dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(dot)
-	Art.label(row, n, Vector2(68, 12), 24, Art.INK, true, 130)
+	Art.label(row, n, Vector2(68, 12), 24, Art.SOFT_TEXT, true, 130)
 	var perks := "no bonus yet" if lv <= 1 and spec == "" else Progression.staff_perks_text(lv, spec) \
 		.replace("walking speed", "walk").replace(" faster work", " work").replace(" coins per dish", " coins")
-	Art.label(row, perks, Vector2(200, 13), 21, Art.INK_SOFT, false, 500)
+	Art.label(row, perks, Vector2(200, 13), 21, Art.SOFT_MUTED, false, 500)
 	Art.label(row, "Lv %d%s" % [lv, (" " + spec) if spec != "" else ""], Vector2(690, 12), 24,
-		Art.RED_HEAD if lv >= Progression.MAX_STAFF_LEVEL else Art.INK, true, 160, HORIZONTAL_ALIGNMENT_CENTER)
+		Art.SOFT_HEAD if lv >= Progression.MAX_STAFF_LEVEL else Art.SOFT_TEXT, true, 160, HORIZONTAL_ALIGNMENT_CENTER)
 	var cost: int = GameState.staff_upgrade_cost(n)
 	var block: String = GameState.staff_upgrade_block(n)
 	var label := "Max" if cost <= 0 else ("Mgr Lv %d" % (lv + 1) if block != "" else ("FREE" if GameState.free_staff_upgrades > 0 else "%d" % cost))
@@ -283,7 +283,7 @@ func _show_portrait() -> void:
 		_portrait.texture = null
 		return
 	var frame_tex: Texture2D = tex
-	if tex.resource_path.ends_with("_sheet.png") and int(tex.get_height()) % 4 == 0:
+	if int(tex.get_height()) % 4 == 0 and int(tex.get_width()) == PixelArt.FRAME_WIDTH * 4:
 		var at := AtlasTexture.new()
 		at.atlas = tex
 		at.region = Rect2(0, 0, PixelArt.FRAME_WIDTH, tex.get_height() / 4.0)
@@ -303,6 +303,8 @@ func _show_portrait() -> void:
 const Paper := preload("res://scenes/ui/common/paper.gd")
 var _look_pop: PanelContainer
 var _look_pick := ""
+var _hat_pick := false
+var _look_pics: Array = []   # [TextureRect, look]
 var _look_btns: Array[Button] = []
 var _look_use: Button
 
@@ -319,6 +321,8 @@ func _open_look_picker() -> void:
 	if is_instance_valid(_look_pop):
 		_look_pop.queue_free()
 	_look_pick = GameState.manager_look
+	_hat_pick = GameState.manager_hat and GameState.hat_unlocked()
+	_look_pics.clear()
 	_look_btns.clear()
 	_look_pop = PanelContainer.new()
 	_look_pop.add_theme_stylebox_override("panel", Paper.panel(Vector4(36, 44, 36, 28)))
@@ -342,11 +346,7 @@ func _open_look_picker() -> void:
 		col.alignment = BoxContainer.ALIGNMENT_CENTER
 		b.add_child(col)
 		var pic := TextureRect.new()
-		var sheet: Texture2D = GameState.manager_texture(look)
-		var at := AtlasTexture.new()
-		at.atlas = sheet
-		at.region = Rect2(0, 0, 16, sheet.get_height() / 4.0)
-		pic.texture = at
+		_look_pics.append([pic, look])
 		pic.custom_minimum_size = Vector2(80, 120)
 		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -362,7 +362,16 @@ func _open_look_picker() -> void:
 			_paint_looks())
 		row.add_child(b)
 		_look_btns.append(b)
-	v.add_child(Paper.label("Chef hat unlocks at Manager Lv 10 (coming soon)", 20, Paper.INK_SOFT))
+	# Manager Lv 10 reward: the chef hat (works with every look).
+	var hat := CheckBox.new()
+	hat.text = "Chef hat" if GameState.hat_unlocked() else "Chef hat: unlocks at Manager Lv %d (you're Lv %d)" % [GameState.HAT_LEVEL, GameState.player_level]
+	hat.disabled = not GameState.hat_unlocked()
+	hat.button_pressed = _hat_pick
+	hat.add_theme_font_size_override("font_size", 22)
+	hat.toggled.connect(func(on: bool):
+		_hat_pick = on
+		_paint_looks())
+	v.add_child(hat)
 	var foot := HBoxContainer.new()
 	foot.alignment = BoxContainer.ALIGNMENT_END
 	foot.add_theme_constant_override("separation", 12)
@@ -379,6 +388,12 @@ func _open_look_picker() -> void:
 
 
 func _paint_looks() -> void:
+	for pair in _look_pics:
+		var sheet: Texture2D = GameState.manager_texture(pair[1], 1 if _hat_pick else 0)
+		var at := AtlasTexture.new()
+		at.atlas = sheet
+		at.region = Rect2(0, 0, 16, sheet.get_height() / 4.0)
+		(pair[0] as TextureRect).texture = at
 	var label := ""
 	for b in _look_btns:
 		var on: bool = b.get_meta("look") == _look_pick
@@ -392,6 +407,7 @@ func _paint_looks() -> void:
 
 func _use_look() -> void:
 	GameState.manager_look = _look_pick
+	GameState.manager_hat = _hat_pick
 	var g := get_tree().get_first_node_in_group("game_root")
 	if g and g.get("manager") and g.manager.has_method("apply_look"):
 		g.manager.apply_look()

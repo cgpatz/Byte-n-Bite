@@ -81,7 +81,7 @@ func _build_player_level() -> void:
 	_exp_bar.add_theme_stylebox_override("background", bg)
 	_exp_bar.add_theme_stylebox_override("fill", fill)
 	col.add_child(_exp_bar)
-	_player_label = Paper.label("", 13, Paper.INK_SOFT)
+	_player_label = Paper.label("", 16, Paper.INK_SOFT)
 	_player_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_player_label.name = "PlayerLevelLabel"
 	col.add_child(_player_label)
@@ -99,7 +99,7 @@ func _style_top_bar() -> void:
 	money_label.add_theme_font_override("font", Art.bold_font())
 	money_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	money_label.custom_minimum_size.x = 0
-	level_label.add_theme_font_size_override("font_size", 13)
+	level_label.add_theme_font_size_override("font_size", 16)
 	level_label.add_theme_color_override("font_color", Paper.INK_SOFT)
 	level_label.add_theme_constant_override("outline_size", 0)
 	level_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -122,9 +122,9 @@ func _ink_sep() -> ColorRect:
 ##   [window key, icon, key, label, tooltip]
 const WINDOW_BUTTONS := [
 	["quests", "chef", "G", "Quests", "Quests: Chef Miso's quests, goals and challenges"],
-	["tutorial", "lessons", "T", "Lessons", "Lessons: Chef Miso's C lessons and Kitchen Functions"],
-	["recipe_book", "recipes", "R", "Recipes", "Recipe Book: dishes and their ingredients"],
-	["library", "library", "L", "Library", "Library: your reusable functions"],
+	# One Book for reading (UI phase 2): C Lessons, Recipes and My Library are
+	# its pages (tabs on top). T / R / L still open a page directly.
+	["book", "lessons", "T · R · L", "Book", "Book: C Lessons, Recipes and your Library"],
 	["market", "market", "M", "Market", "Market: go to the Night Market to buy ingredients"],
 	["stats", "stats", "Tab", "Stats", "Stats: your progress and staff"],
 	["pause", "pause", "Esc", "Menu", "Menu (pause, settings, save)"],
@@ -192,11 +192,14 @@ func _build_buttons() -> void:
 		else:
 			b.pressed.connect(func(): window_requested.emit(spec[0]))
 		item.add_child(b)
-		var l := Paper.label(spec[3], 14, Paper.INK, true)
+		var l := Paper.label(spec[3], 16, Paper.INK, true)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		item.add_child(l)
 		window_buttons[spec[0]] = b
+		if spec[0] == "book":
+			for page in ["tutorial", "recipe_book", "library"]:
+				window_buttons[page] = b  # Chef Miso's arrows point at the Book
 		if spec[0] == "market":
 			_market_button = b
 	resized.connect(_place_rail)
@@ -232,7 +235,7 @@ func _on_player_exp_changed(level: int, exp_now: int, needed: int) -> void:
 		_exp_bar.max_value = 1
 		_exp_bar.value = 1
 		_exp_bar.tooltip_text = "Manager Lv %d: max level!" % level
-		_player_label.text = "Mgr Lv %d · MAX" % level
+		_player_label.text = "Mgr Lv %d" % level   # "MAX" didn't fit the rail
 	else:
 		_exp_bar.max_value = needed
 		_exp_bar.value = exp_now
@@ -246,8 +249,9 @@ func _on_money_changed(amount: int) -> void:
 
 
 func _on_level_changed(level: int) -> void:
-	level_label.text = "Lv %d · %s" % [level, GameState.level_data().display_name]
-	level_label.tooltip_text = "Restaurant level"
+	# Short on the narrow rail (the long name wrapped mid-word); full name on hover.
+	level_label.text = "Lv %d" % level
+	level_label.tooltip_text = "Restaurant Lv %d · %s" % [level, GameState.level_data().display_name]
 	_refresh_special()
 	_refresh_challenges()
 
@@ -265,6 +269,9 @@ const QL_SOFT := Paper.INK_SOFT
 const QL_GOLD := Paper.GOLD
 const QL_GREEN := Paper.GREEN
 var _ql_body: VBoxContainer
+var _ql_tabs: HBoxContainer
+const QL_TABS := ["Now", "Challenges", "Goals", "Bugs"]
+var _ql_tab := "Now"
 var _ql_scroll: ScrollContainer
 var _ql_example: PopupPanel
 var _ql_example_text: Label
@@ -296,7 +303,7 @@ func _build_challenges() -> void:
 	_chal_label.scroll_active = false
 	_chal_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_chal_label.custom_minimum_size = Vector2(150, 0)
-	_chal_label.add_theme_font_size_override("normal_font_size", 15)
+	_chal_label.add_theme_font_size_override("normal_font_size", 16)
 	_chal_label.add_theme_constant_override("outline_size", 0)
 	_chal_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	head.add_child(_chal_label)
@@ -305,6 +312,24 @@ func _build_challenges() -> void:
 	hide_b.tooltip_text = "Hide the Quest Log (G)"
 	hide_b.pressed.connect(toggle_goals)
 	head.add_child(hide_b)
+	# Tabs (UI phase 2): one short list at a time instead of one long scroll.
+	_ql_tabs = HBoxContainer.new()
+	_ql_tabs.add_theme_constant_override("separation", 6)
+	outer.add_child(_ql_tabs)
+	for tn in QL_TABS:
+		var tb := Button.new()
+		tb.text = tn
+		tb.toggle_mode = true
+		tb.focus_mode = Control.FOCUS_NONE
+		tb.theme_type_variation = "PaperButton"
+		tb.add_theme_font_size_override("font_size", 16)
+		tb.custom_minimum_size = Vector2(0, 40)
+		tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var key: String = tn
+		tb.pressed.connect(func():
+			_ql_tab = key
+			_refresh_challenges())
+		_ql_tabs.add_child(tb)
 	_ql_scroll = ScrollContainer.new()
 	_ql_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_ql_scroll.custom_minimum_size = Vector2(QL_W, 0)
@@ -372,12 +397,14 @@ func _refresh_challenges() -> void:
 	if not any:
 		return
 	for c in _ql_body.get_children():
+		_ql_body.remove_child(c)   # gone now, so the height fits the new tab
 		c.queue_free()
 	_chal_label.text = "[right][color=#6b5442]Lv %d · %s[/color][/right]" % [lv, GameState.level_data().display_name]
 	var miso_left := quests.size() - GameState.miso_progress(lv)
 	var unlocked: bool = GameState.miso_done(lv)
+	_style_ql_tabs(not chals.is_empty() or not LevelChallenges.mastery_for(lv).is_empty(), not goals.is_empty(), not BugQuests.for_level(lv).is_empty())
 	# 1) Chef Miso quest (+ finished ones to replay, + what I learned)
-	if not quests.is_empty():
+	if not quests.is_empty() and _ql_tab == "Now":
 		_ql_body.add_child(_ql_miso_card(lv, quests))
 		var k_done: int = GameState.miso_progress(lv)
 		if k_done > 0:
@@ -401,7 +428,7 @@ func _refresh_challenges() -> void:
 			secr.add_child(_ql_line("[b]What I learned:[/b] " + "  ·  ".join(learned), 14))
 			_ql_body.add_child(secr.get_parent())
 	# 2) Level Challenge
-	if not chals.is_empty():
+	if not chals.is_empty() and _ql_tab == "Challenges":
 		var cl: int = GameState.challenges_left(lv).size()
 		var sec := _ql_section("Level Challenge", "%d / %d" % [chals.size() - cl, chals.size()], Color(0.95, 0.62, 0.3))
 		if not unlocked:
@@ -412,7 +439,7 @@ func _refresh_challenges() -> void:
 				sec.add_child(_ql_item(g.title, g.task, "+%d coins · +%d EXP" % [g.coins, g.exp], done, g.how))
 		_ql_body.add_child(sec.get_parent())
 	# 3) Restaurant Goals
-	if not goals.is_empty():
+	if not goals.is_empty() and _ql_tab == "Goals":
 		var gl: int = GameState.goals_left(lv).size()
 		var sec2 := _ql_section("Restaurant Goals", "%d / %d" % [goals.size() - gl, goals.size()], Color(0.45, 0.7, 0.9))
 		for g in goals:
@@ -421,7 +448,7 @@ func _refresh_challenges() -> void:
 		_ql_body.add_child(sec2.get_parent())
 	# 4) Mastery (optional)
 	var mastery: Array = LevelChallenges.mastery_for(lv)
-	if not mastery.is_empty():
+	if not mastery.is_empty() and _ql_tab == "Challenges":
 		var sec3 := _ql_section("Mastery (optional)", "bonus", Color(0.75, 0.55, 0.95))
 		for m in mastery:
 			if unlocked:
@@ -431,7 +458,7 @@ func _refresh_challenges() -> void:
 		_ql_body.add_child(sec3.get_parent())
 	# 5) Fix the Bug (optional): click one to open the editor with the buggy program.
 	var bugs: Array = BugQuests.for_level(lv)
-	if not bugs.is_empty():
+	if not bugs.is_empty() and _ql_tab == "Bugs":
 		var nd := bugs.filter(func(b): return GameState.bug_done(lv, b.id)).size()
 		var sec4 := _ql_section("Fix the Bug (optional)", "%d / %d" % [nd, bugs.size()], Color(0.85, 0.35, 0.3))
 		for b in bugs:
@@ -454,13 +481,37 @@ func _refresh_challenges() -> void:
 			row.add_child(go)
 			sec4.add_child(row)
 		_ql_body.add_child(sec4.get_parent())
-	if lv < GameState.MAX_RESTAURANT_LEVEL and GameState.goals_left(lv).is_empty() and GameState.challenges_left(lv).is_empty() and unlocked:
+	if _ql_tab == "Now" and lv < GameState.MAX_RESTAURANT_LEVEL and GameState.goals_left(lv).is_empty() and GameState.challenges_left(lv).is_empty() and unlocked:
 		_ql_body.add_child(_ql_line("[color=#336f24][b]All done: upgrade the restaurant at %s![/b][/color]" % _upgrade_spot(), 15))
 	var open: bool = SettingsManager.goals_open
 	var left: int = GameState.goals_left(lv).size() + GameState.challenges_left(lv).size() + miso_left
 	_goals_tab.text = "%s Quests  ·  %d left" % ["◂" if open else "▸", left]
 	_goals.visible = open and not _tour_mode and not GameState.practice_mode
 	_ql_layout.call_deferred()
+
+
+## Tab looks: the open tab is gold; a tab with nothing in it at this level is
+## hidden. Each tab shows how many things are left in it.
+func _style_ql_tabs(has_chal: bool, has_goals: bool, has_bugs: bool) -> void:
+	if _ql_tabs == null:
+		return
+	var lv: int = GameState.restaurant_level
+	var has := {"Now": true, "Challenges": has_chal, "Goals": has_goals, "Bugs": has_bugs}
+	if not has.get(_ql_tab, false):
+		_ql_tab = "Now"
+	var left := {
+		"Now": maxi(0, MisoQuests.for_level(lv).size() - GameState.miso_progress(lv)),
+		"Challenges": GameState.challenges_left(lv).size(),
+		"Goals": GameState.goals_left(lv).size(),
+		"Bugs": BugQuests.for_level(lv).filter(func(b): return not GameState.bug_done(lv, b.id)).size(),
+	}
+	for tb in _ql_tabs.get_children():
+		var key: String = tb.get_meta("key", tb.text.split("  ")[0])
+		tb.set_meta("key", key)
+		tb.visible = has[key]
+		tb.button_pressed = key == _ql_tab
+		tb.theme_type_variation = "PaperButtonGold" if key == _ql_tab else "PaperButton"
+		tb.text = key if int(left[key]) == 0 else "%s  %d" % [key, left[key]]
 
 
 ## Height follows the content, up to the space under the HUD (then it scrolls).
@@ -514,7 +565,7 @@ func _ql_section(title: String, count: String, accent: Color) -> VBoxContainer:
 	h.add_child(l)
 	var c := Label.new()
 	c.text = count
-	c.add_theme_font_size_override("font_size", 15)
+	c.add_theme_font_size_override("font_size", 16)
 	c.add_theme_color_override("font_color", QL_SOFT)
 	c.add_theme_constant_override("outline_size", 0)
 	h.add_child(c)
@@ -755,14 +806,14 @@ func set_in_market(on: bool) -> void:
 func _build_deliveries() -> void:
 	_deliveries_box = VBoxContainer.new()
 	_deliveries_box.name = "Deliveries"
-	# Bottom right, above the zoom control (the Orders hang at the top right).
+	# Bottom right (the Orders hang at the top right).
 	_deliveries_box.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	_deliveries_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_deliveries_box.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_deliveries_box.offset_left = -304
 	_deliveries_box.offset_right = -16
-	_deliveries_box.offset_top = -190
-	_deliveries_box.offset_bottom = -190
+	_deliveries_box.offset_top = -24
+	_deliveries_box.offset_bottom = -24
 	_deliveries_box.alignment = BoxContainer.ALIGNMENT_END
 	_deliveries_box.add_theme_constant_override("separation", 8)
 	_deliveries_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1218,43 +1269,43 @@ func _order_tile(o: Dictionary) -> Control:
 	return holder
 
 
-# --- Zoom control (bottom right): - / + and the current zoom (4x / 5x / 6x) -----------
+# --- Zoom (mouse wheel / Ctrl +/-). No box on screen any more (UI phase 2): a small
+# "Zoom 5×" pill shows for a moment at the bottom right after the zoom changes.
 
 var _zoom_box: PanelContainer
 var _zoom_label: Label
+var _zoom_tween: Tween
 const ZOOM_NAMES := ["4×", "5×", "6×"]
 
 
 func _build_zoom() -> void:
 	_zoom_box = PanelContainer.new()
 	_zoom_box.name = "ZoomControl"
-	_zoom_box.add_theme_stylebox_override("panel", Paper.panel(Vector4(18, 30, 18, 10)))
-	_zoom_box.mouse_filter = Control.MOUSE_FILTER_STOP
+	_zoom_box.theme_type_variation = "SoftChip"
+	_zoom_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_zoom_box.visible = false
 	add_child(_zoom_box)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 4)
-	_zoom_box.add_child(v)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
-	v.add_child(row)
-	for d in [-1, 1]:
-		var b := Paper.button("−" if d < 0 else "+", false, 26)
-		b.custom_minimum_size = Vector2(56, 52)
-		b.tooltip_text = "Zoom out (mouse wheel down)" if d < 0 else "Zoom in (mouse wheel up)"
-		b.pressed.connect(func():
-			if game and game.has_method("set_zoom_step"):
-				game.set_zoom_step(SettingsManager.zoom_step + d))
-		row.add_child(b)
 	_zoom_label = Paper.label("", 18, Paper.INK)
 	_zoom_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(_zoom_label)
-	on_zoom_changed(SettingsManager.zoom_step)
-	_zoom_box.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 16)
+	_zoom_box.add_child(_zoom_label)
+	_zoom_label.text = "Zoom " + ZOOM_NAMES[clampi(SettingsManager.zoom_step, 0, 2)]
+	_zoom_box.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 24)
 
 
 func on_zoom_changed(step: int) -> void:
-	if _zoom_label:
-		_zoom_label.text = ZOOM_NAMES[clampi(step, 0, 2)]
+	if not _zoom_label:
+		return
+	_zoom_label.text = "Zoom " + ZOOM_NAMES[clampi(step, 0, 2)]
+	_zoom_box.reset_size()
+	_zoom_box.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 24)
+	if _zoom_tween:
+		_zoom_tween.kill()
+	_zoom_box.visible = true
+	_zoom_box.modulate.a = 1.0
+	_zoom_tween = create_tween()
+	_zoom_tween.tween_interval(1.2)
+	_zoom_tween.tween_property(_zoom_box, "modulate:a", 0.0, 0.4)
+	_zoom_tween.tween_callback(func(): _zoom_box.visible = false)
 
 
 # --- Quest card (left, under the top bar) -------------------------------------------
@@ -1336,21 +1387,8 @@ func _refresh_quest_card() -> void:
 		open_b.pressed.connect(_toggle_quest_card)
 		row.add_child(open_b)
 	else:
-		var head := HBoxContainer.new()
-		_qc_v.add_child(head)
-		var tab := PanelContainer.new()
-		tab.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
-		tab.add_child(Paper.label(tab_text + "  ·  CHEF MISO", 15, Paper.GOLD, true))
-		tab.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		head.add_child(tab)
-		var sp := Control.new()
-		sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		head.add_child(sp)
-		var fold := Paper.button("Hide ▴", false, 17)
-		fold.tooltip_text = "Fold the quest card to one line"
-		fold.custom_minimum_size = Vector2(104, 44)
-		fold.pressed.connect(_toggle_quest_card)
-		head.add_child(fold)
+		# Simpler card (UI phase 2): no separate header row. "Quest 1/5" sits
+		# above the title, and the fold button is a small ▴ at the top right.
 		var row2 := HBoxContainer.new()
 		row2.add_theme_constant_override("separation", 10)
 		_qc_v.add_child(row2)
@@ -1361,6 +1399,13 @@ func _refresh_quest_card() -> void:
 		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		col.add_theme_constant_override("separation", 2)
 		row2.add_child(col)
+		col.add_child(Paper.label(tab_text.capitalize() if n == 0 else "Quest %d of %d" % [mini(k + 1, n), n], 16, Paper.GOLD, true))
+		var fold := Paper.button("▴", false, 18)
+		fold.tooltip_text = "Fold the quest card to one line"
+		fold.custom_minimum_size = Vector2(44, 40)
+		fold.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		fold.pressed.connect(_toggle_quest_card)
+		row2.add_child(fold)
 		var tl := Paper.label(title, 24, Paper.GREEN if done_all else Paper.INK, true)
 		tl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		col.add_child(tl)
@@ -1433,12 +1478,38 @@ func show_receipt(no: int, place: String, shift: Dictionary) -> void:
 	if is_instance_valid(_receipt):
 		_receipt.queue_free()
 	_receipt = PanelContainer.new()
-	_receipt.add_theme_stylebox_override("panel", Paper.receipt(18))
+	_receipt.add_theme_stylebox_override("panel", Paper.panel(Vector4(24, 22, 24, 18)))  # solid: it floats over the kitchen
 	_receipt.mouse_filter = Control.MOUSE_FILTER_STOP
 	_receipt.tooltip_text = "Click to close"
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 2)
 	_receipt.add_child(v)
+	# Manager portrait at the top: "Manager: Chris" with their face (and hat).
+	var mrow := HBoxContainer.new()
+	mrow.add_theme_constant_override("separation", 10)
+	mrow.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_child(mrow)
+	var sheet: Texture2D = GameState.manager_texture(GameState.manager_look)
+	if sheet:
+		var at := AtlasTexture.new()
+		at.atlas = sheet
+		var fh := sheet.get_height() / 4.0
+		var top := float(PixelArt.blank_rows_top(sheet, int(fh)))
+		at.region = Rect2(0, top, PixelArt.FRAME_WIDTH, minf(14.0, fh - top))
+		var face := TextureRect.new()
+		face.texture = at
+		face.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		face.custom_minimum_size = Vector2(56, 56)
+		mrow.add_child(face)
+	var mname := Label.new()
+	mname.text = "Manager: %s" % (GameState.manager_name if GameState.manager_name != "" else "you")
+	mname.add_theme_font_override("font", Art.mono())
+	mname.add_theme_font_size_override("font_size", 17)
+	mname.add_theme_color_override("font_color", Paper.INK)
+	mname.add_theme_constant_override("outline_size", 0)
+	mrow.add_child(mname)
 	var w := 30
 	var lines: Array = []
 	lines.append(_center("BYTE N' BITE", w))
@@ -1472,6 +1543,14 @@ func show_receipt(no: int, place: String, shift: Dictionary) -> void:
 	_receipt.reset_size()
 	var vs := get_viewport_rect().size
 	_receipt.position = Vector2((vs.x - _receipt.size.x) / 2.0, vs.y - _receipt.size.y - 40)
+	# Not under the code editor: centre it in the free space beside the drawer.
+	var pp = game.programming_panel if game else null
+	if pp and pp.visible and pp.has_method("window_rect"):
+		var wr: Rect2 = pp.window_rect()
+		var free_l := wr.position.x
+		var free_r := vs.x - wr.end.x
+		var cx := (RAIL_X + RAIL_W + free_l) / 2.0 if free_l >= free_r else wr.end.x + free_r / 2.0
+		_receipt.position.x = clampf(cx - _receipt.size.x / 2.0, 8.0, vs.x - _receipt.size.x - 8.0)
 	var r := _receipt
 	r.gui_input.connect(func(e: InputEvent):
 		if e is InputEventMouseButton and e.pressed and is_instance_valid(r):

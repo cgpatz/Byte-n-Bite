@@ -36,6 +36,9 @@ var _pos_from := Vector2.ZERO
 var _scale_from := 1.0
 var _placed := false
 static var _opened_count := 0
+## Space above window_rect used by the Book tabs (kept on screen when placing).
+var top_extra := 0.0
+var book_tabs: HBoxContainer
 
 
 func _ready() -> void:
@@ -128,7 +131,7 @@ func _place(pos: Vector2, s: float) -> void:
 	s = clampf(s, MIN_SCALE, maxf(MIN_SCALE, max_s))
 	var vis := Rect2(pos + window_rect.position * s, window_rect.size * s)
 	vis.position.x = clampf(vis.position.x, 120.0 - vis.size.x, vs.x - 120.0)
-	vis.position.y = clampf(vis.position.y, 0.0, vs.y - 60.0)
+	vis.position.y = clampf(vis.position.y, top_extra * s, vs.y - 60.0)
 	frame.scale = Vector2(s, s)
 	frame.position = vis.position - window_rect.position * s
 	_grip.position = vis.end - Vector2(GRIP, GRIP)
@@ -190,9 +193,59 @@ func add_title_card(path: String, text: String, pos: Vector2) -> void:
 	if sz == Vector2.ZERO:
 		sz = Vector2(480, 96)
 	Art.panel(frame, path, Rect2(pos, sz), [4, 4, 6, 6])
-	Art.label(frame, text, pos + Vector2(0, 10), 52, Art.INK, false, sz.x - 8, HORIZONTAL_ALIGNMENT_CENTER, Art.serif())
+	Art.label(frame, text, pos + Vector2(0, 10), 52, Art.SOFT_TEXT, false, sz.x - 8, HORIZONTAL_ALIGNMENT_CENTER, Art.serif())
 	Art.image(frame, "library/pin_blue.png", pos + Vector2(8, -8))
 	Art.image(frame, "library/pin_blue.png", pos + Vector2(sz.x - 36, -8))
+
+
+## Book tabs (Lessons · Recipes · Library) sticking out above the page, like the
+## tabs of a real book. pages = [[key, title], ...]; on_pick(key) switches page.
+func add_book_tabs(pages: Array, current: String, on_pick: Callable) -> void:
+	if book_tabs:
+		return
+	const TAB_H := 64.0
+	top_extra = TAB_H
+	book_tabs = HBoxContainer.new()
+	book_tabs.add_theme_constant_override("separation", 6)
+	book_tabs.position = window_rect.position + Vector2(36, -TAB_H)
+	book_tabs.size = Vector2(0, TAB_H)
+	frame.add_child(book_tabs)
+	for pg in pages:
+		var b := Button.new()
+		b.text = pg[1]
+		b.focus_mode = Control.FOCUS_NONE
+		b.custom_minimum_size = Vector2(230, TAB_H)
+		b.add_theme_font_size_override("font_size", 26)
+		var on: bool = pg[0] == current
+		for st in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+			var sb := StyleBoxFlat.new()
+			sb.bg_color = Color("2b1c13") if on else (Color("45352b") if st == "hover" else Color("1d140f", 0.92))
+			sb.corner_radius_top_left = 18
+			sb.corner_radius_top_right = 18
+			sb.anti_aliasing = true
+			b.add_theme_stylebox_override(st, sb)
+		var fg := Color("f2c14e") if on else Color("c9b08a")
+		for c in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_disabled_color"]:
+			b.add_theme_color_override(c, fg if c != "font_hover_color" or on else Color("f6ecd7"))
+		b.disabled = on
+		b.mouse_default_cursor_shape = Control.CURSOR_ARROW if on else Control.CURSOR_POINTING_HAND
+		b.tooltip_text = "" if on else "Turn to %s" % pg[1]
+		var key: String = pg[0]
+		b.pressed.connect(func(): on_pick.call(key))
+		book_tabs.add_child(b)
+
+
+## Opens this window exactly where `other` is (same visible top-left and size).
+func open_at(other: Control) -> void:
+	var s: float = other.frame.scale.x
+	_placed = true
+	_refresh()
+	show()
+	move_to_front()
+	_place(other.frame.position + (other.window_rect.position - window_rect.position) * s, s)
+	_remember()
+	if close_button:
+		close_button.grab_focus()
 
 
 ## Override: create the window's controls inside `frame`.

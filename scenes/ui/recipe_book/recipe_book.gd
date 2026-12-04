@@ -50,8 +50,10 @@ var _help_scroll: ScrollContainer
 
 
 func _build() -> void:
-	_tabs.append(_make_tab("Dishes", "recipe_book/tab_dishes.png", Rect2(340, 52, 184, 64)))
-	_tabs.append(_make_tab("Café", "recipe_book/tab_dishes.png", Rect2(536, 52, 160, 64)))
+	# Dishes / Café sit at the right: the left of the top edge holds the Book tabs
+	# (C Lessons · Recipes · My Library). They only show once the Café is open.
+	_tabs.append(_make_tab("Dishes", "recipe_book/tab_dishes.png", Rect2(1040, 52, 184, 64)))
+	_tabs.append(_make_tab("Café", "recipe_book/tab_dishes.png", Rect2(1236, 52, 160, 64)))
 	for i in _tabs.size():
 		_tabs[i].pressed.connect(_show_tab.bind(i))
 	window_rect = Rect2(BOOK, Vector2(1392, 920))
@@ -103,8 +105,8 @@ func _show_tab(tab: int) -> void:
 # --- Dishes / Café lists ----------------------------------------------------------------
 
 func _build_list() -> void:
-	_list_title = Art.label(_list_page, "Recipes", LEFT.position + Vector2(0, -6), 46, Art.INK, false, 0, HORIZONTAL_ALIGNMENT_LEFT, Art.serif())
-	_unlocked_label = Art.label(_list_page, "", Vector2(600, 166), 21, Art.INK_SOFT, false, 316, HORIZONTAL_ALIGNMENT_RIGHT)
+	_list_title = Art.label(_list_page, "Recipes", LEFT.position + Vector2(0, -6), 46, Art.SOFT_TEXT, false, 0, HORIZONTAL_ALIGNMENT_LEFT, Art.serif())
+	_unlocked_label = Art.label(_list_page, "", Vector2(600, 166), 21, Art.SOFT_MUTED, false, 316, HORIZONTAL_ALIGNMENT_RIGHT)
 	_row_highlight = Art.panel(_list_page, "recipe_book/row_selected.png", Rect2(LEFT.position.x, ROW_Y, 600, 48), [2, 2, 2, 2])
 	_rows_root = Control.new()
 	_rows_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -145,10 +147,10 @@ func _make_row(i: int, dish: String) -> Button:
 	for k in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
 		row.add_theme_stylebox_override(k, StyleBoxEmpty.new())
 	row.pressed.connect(_show_dish.bind(i))
-	row.mouse_entered.connect(func(): row.modulate = Color(1.06, 1.03, 0.95))
+	row.mouse_entered.connect(func(): row.modulate = Color(1.15, 1.12, 1.05))
 	row.mouse_exited.connect(func(): row.modulate = Color.WHITE)
 	var line := ColorRect.new()
-	line.color = Color(0.87, 0.8, 0.67)
+	line.color = Color(1, 1, 1, 0.08)
 	line.position = Vector2(0, _row_h - 4)
 	line.size = Vector2(600, 2)
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -156,7 +158,7 @@ func _make_row(i: int, dish: String) -> Button:
 	var ty := (_row_h - 4 - 34) / 2.0
 	if not _is_open(dish):
 		Art.image(row, "recipe_book/lock.png", Vector2(16, ty + 2))
-		Art.label(row, d.title, Vector2(64, ty), 23, Art.INK_LOCKED)
+		Art.label(row, d.title, Vector2(64, ty), 23, Art.SOFT_LOCKED)
 		var tag := ("Set %d" % d.cafe) if d.has("cafe") else ("Lv %d" % d.level)
 		Art.panel(row, "recipe_book/badge_locked.png", Rect2(500, ty - 2, 84, 38), [2, 2, 2, 2])
 		Art.label(row, tag, Vector2(500, ty + 2), 18, Art.CREAM, true, 84, HORIZONTAL_ALIGNMENT_CENTER)
@@ -170,16 +172,16 @@ func _make_row(i: int, dish: String) -> Button:
 		icon.size = Vector2(48, 38)
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(icon)
-		Art.label(row, d.title, Vector2(64, ty), 23, Art.INK, true)
+		Art.label(row, d.title, Vector2(64, ty), 23, Art.SOFT_TEXT, true)
 		if d.has("kind"):
-			Art.label(row, d.kind, Vector2(484, ty + 2), 18, Art.INK_SOFT, false, 100, HORIZONTAL_ALIGNMENT_RIGHT)
+			Art.label(row, d.kind, Vector2(484, ty + 2), 18, Art.SOFT_MUTED, false, 100, HORIZONTAL_ALIGNMENT_RIGHT)
 	return row
 
 
 # --- Dish details (right page) -------------------------------------------------------
 
 func _build_dish_details() -> void:
-	_title = Art.label(_list_page, "", RIGHT.position + Vector2(0, -4), 60, Art.INK, false, 610, HORIZONTAL_ALIGNMENT_LEFT, Art.serif())
+	_title = Art.label(_list_page, "", RIGHT.position + Vector2(0, -4), 60, Art.SOFT_TEXT, false, 610, HORIZONTAL_ALIGNMENT_LEFT, Art.serif())
 	var bar := ColorRect.new()
 	bar.color = Color(0.7, 0.36, 0.16)
 	bar.position = Vector2(992, 238)
@@ -188,7 +190,7 @@ func _build_dish_details() -> void:
 	# Badges: price, level, code name.
 	Art.panel(_list_page, "recipe_book/badge_price.png", Rect2(992, 262, 136, 44), [2, 2, 2, 2])
 	Art.image(_list_page, "recipe_book/coin.png", Vector2(998, 266))
-	_price = Art.label(_list_page, "", Vector2(1040, 266), 22, Art.INK, true)
+	_price = Art.label(_list_page, "", Vector2(1040, 266), 22, Art.SOFT_TEXT, true)
 	Art.panel(_list_page, "recipe_book/badge_level.png", Rect2(1144, 262, 136, 44), [2, 2, 2, 2])
 	_level = Art.label(_list_page, "", Vector2(1144, 266), 20, Art.CREAM, true, 136, HORIZONTAL_ALIGNMENT_CENTER)
 	Art.panel(_list_page, "recipe_book/badge_locked.png", Rect2(1296, 262, 306, 44), [2, 2, 2, 2])
@@ -196,8 +198,8 @@ func _build_dish_details() -> void:
 	# The dish picture.
 	var plate := Panel.new()
 	var st := StyleBoxFlat.new()
-	st.bg_color = Color(0.96, 0.91, 0.8)
-	st.border_color = Color(0.85, 0.75, 0.6)
+	st.bg_color = Color("33251c")
+	st.border_color = Color("57453a")
 	st.set_border_width_all(4)
 	st.set_corner_radius_all(12)
 	plate.add_theme_stylebox_override("panel", st)
@@ -213,7 +215,7 @@ func _build_dish_details() -> void:
 	_art.size = Vector2(570, 222)
 	_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_list_page.add_child(_art)
-	_no_art = Art.label(_list_page, "", Vector2(992, 420), 22, Art.INK_LOCKED, false, 610, HORIZONTAL_ALIGNMENT_CENTER)
+	_no_art = Art.label(_list_page, "", Vector2(992, 420), 22, Art.SOFT_LOCKED, false, 610, HORIZONTAL_ALIGNMENT_CENTER)
 
 	_details = VBoxContainer.new()
 	_details.position = Vector2(992, 592)
@@ -225,6 +227,10 @@ func _build_dish_details() -> void:
 
 func _refresh() -> void:
 	if _tab == Tab.FUNCTIONS:
+		_tab = Tab.DISHES
+	for b in _tabs:
+		b.visible = GameState.cafe_step >= 1
+	if GameState.cafe_step < 1:
 		_tab = Tab.DISHES
 	_show_tab(_tab)
 
@@ -253,14 +259,14 @@ func _show_dish(index: int) -> void:
 		c.queue_free()
 	var why := Kitchen.available(dish, GameState.restaurant_level, GameState.cafe_step)
 	if why != "":
-		_details.add_child(_text(why, 19, Color(0.7, 0.2, 0.12), true))
+		_details.add_child(_text(why, 19, Color("ffab96"), true))
 	_details.add_child(_heading("Ingredients"))
 	for ing in d.recipe:
 		_details.add_child(_ingredient_row(ing, int(d.recipe[ing])))
 	var gap := Control.new()
 	gap.custom_minimum_size = Vector2(0, 6)
 	_details.add_child(gap)
-	_details.add_child(_text("Your turn: plan the steps and write them in a staff program. Stuck? See Kitchen Functions in Lessons (T).", 18, Art.INK_SOFT))
+	_details.add_child(_text("Your turn: plan the steps and write them in a staff program. Stuck? See Kitchen Functions in Lessons (T).", 18, Art.SOFT_MUTED))
 
 
 func _ingredient_row(ing: String, n: int) -> Control:
@@ -288,11 +294,11 @@ func _ingredient_row(ing: String, n: int) -> Control:
 			if ing in Kitchen.STORAGE[st]:
 				from.append(st)
 		how += "  ·  from " + " or ".join(from)
-	var name_l := _text("%s%s" % [ing, (" ×%d" % n) if n > 1 else ""], 20, Art.INK, true)
+	var name_l := _text("%s%s" % [ing, (" ×%d" % n) if n > 1 else ""], 20, Art.SOFT_TEXT, true)
 	name_l.custom_minimum_size = Vector2(200, 0)
 	name_l.autowrap_mode = TextServer.AUTOWRAP_OFF
 	row.add_child(name_l)
-	var how_l := _text(how, 19, Art.INK)
+	var how_l := _text(how, 19, Art.SOFT_TEXT)
 	how_l.autowrap_mode = TextServer.AUTOWRAP_OFF
 	how_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	how_l.clip_text = true
@@ -305,12 +311,12 @@ func _heading(text: String, size := 30) -> Label:
 	h.text = text
 	h.add_theme_font_override("font", Art.serif())
 	h.add_theme_font_size_override("font_size", size)
-	h.add_theme_color_override("font_color", Art.RED_HEAD)
+	h.add_theme_color_override("font_color", Art.SOFT_HEAD)
 	h.add_theme_constant_override("outline_size", 0)
 	return h
 
 
-func _text(text: String, size := 20, color := Art.INK, bold := false) -> Label:
+func _text(text: String, size := 20, color := Art.SOFT_TEXT, bold := false) -> Label:
 	var t := Label.new()
 	t.text = text
 	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

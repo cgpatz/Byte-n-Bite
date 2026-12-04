@@ -1265,7 +1265,7 @@ func _setup_street() -> void:
 		sign.add_child(t)
 		var u := Label.new()
 		u.text = "Unlocks at Restaurant Lv 2"
-		u.add_theme_font_size_override("font_size", 15)
+		u.add_theme_font_size_override("font_size", 16)
 		u.add_theme_color_override("font_color", Color("6b5442"))
 		u.add_theme_constant_override("outline_size", 0)
 		sign.add_child(u)
@@ -1317,14 +1317,14 @@ func _update_evening() -> void:
 func _camera_target() -> Vector2:
 	var half := get_viewport_rect().size / camera.zoom / 2.0
 	var p := manager.global_position
-	# While the code editor is open and the program runs, keep that staff
+	# While the code editor is open (editing or running), keep that staff
 	# member (and their printf thought bubble) in the free part of the screen
-	# beside the editor.
+	# beside the editor, so the kitchen never hides under the drawer.
 	# (Sideways only, and allowed past the restaurant's edge: small levels
 	# can't otherwise scroll out from under the editor.)
 	var follow_x := INF
 	var ps = programming_panel
-	if not in_market and ps and ps.visible and ps.staff and ps.staff.is_running():
+	if not in_market and ps and ps.visible and ps.staff:
 		var r: Rect2 = ps.window_rect()
 		var vs := get_viewport_rect().size
 		var left := r.position.x
@@ -1332,6 +1332,10 @@ func _camera_target() -> Vector2:
 		if maxf(left, right) > 220.0:
 			var want_x: float = left * 0.5 if left >= right else r.end.x + right * 0.5
 			follow_x = ps.staff.global_position.x - (want_x - vs.x * 0.5) / camera.zoom.x
+	# Up / down too: in the big levels the staff member can be a whole room
+	# away from the manager (still kept inside the restaurant's edges).
+	if follow_x != INF:
+		p.y = ps.staff.global_position.y
 	var out := Vector2()
 	for axis in 2:
 		var lo: float = _cam_bounds.position[axis] + half[axis]
@@ -1682,6 +1686,7 @@ func _add_windows() -> void:
 	for w in [stats_panel, recipe_book, library_panel, tutorial_window]:
 		ui.add_child(w)
 		w.closed.connect(_on_panel_closed)
+	_setup_book()
 	hud.window_requested.connect(_open_window)
 	hud.bug_quest_requested.connect(start_bug_quest)
 	hud.replay_requested.connect(start_replay_quest)
@@ -1705,13 +1710,68 @@ func _open_window(which: String) -> void:
 		else:
 			go_to_market()
 		return
+	if which == "book":
+		# The rail's Book button: close the Book if it's open, else open the last page.
+		for k in BOOK_PAGES:
+			var open_page: Control = _book_window(k)
+			if open_page.visible:
+				open_page.close()
+				return
+		which = _book_page
 	var w: Control = {"stats": stats_panel, "recipe_book": recipe_book, "library": library_panel, "tutorial": tutorial_window}.get(which)
 	if w == null:
 		return
 	if w.visible:
 		w.close()
 		return
+	if which in BOOK_PAGES:
+		_open_book_page(which)
+		return
 	w.open()
+
+
+# --- The Book: C Lessons, Recipes and My Library as pages of one window ------------
+
+const BOOK_PAGES := ["tutorial", "recipe_book", "library"]
+const BOOK_TITLES := {"tutorial": "C Lessons", "recipe_book": "Recipes", "library": "My Library"}
+var _book_page := "tutorial"
+
+
+func _book_window(key: String) -> Control:
+	return {"tutorial": tutorial_window, "recipe_book": recipe_book, "library": library_panel}[key]
+
+
+## Tabs on each page, and only one page open at a time (whichever way it was
+## opened: rail, T / R / L, a link in the editor or a lesson notice).
+func _setup_book() -> void:
+	var pages := []
+	for k in BOOK_PAGES:
+		pages.append([k, BOOK_TITLES[k]])
+	for k in BOOK_PAGES:
+		var w := _book_window(k)
+		w.add_book_tabs(pages, k, _open_book_page)
+		w.visibility_changed.connect(func():
+			if not w.visible:
+				return
+			_book_page = k
+			for k2 in BOOK_PAGES:
+				var other := _book_window(k2)
+				if k2 != k and other.visible:
+					other.hide()  # not close(): the Book stays open
+					other._on_close())
+
+
+## Opens a Book page. If another page is open, the new one takes its place
+## (same spot and size), like turning to another tab of the same book.
+func _open_book_page(key: String) -> void:
+	var w := _book_window(key)
+	for k in BOOK_PAGES:
+		var other := _book_window(k)
+		if k != key and other.visible:
+			w.open_at(other)
+			return
+	if not w.visible:
+		w.open()
 
 
 func _on_panel_closed() -> void:
@@ -1875,6 +1935,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			and get_viewport().gui_get_hovered_control() == null:
 		get_viewport().set_input_as_handled()
 		set_zoom_step(SettingsManager.zoom_step + (1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1))
+		return
+	# + / - keys zoom too (the on-screen zoom box is gone).
+	if event is InputEventKey and event.pressed and not event.echo and not event.ctrl_pressed \
+			and event.keycode in [KEY_EQUAL, KEY_KP_ADD, KEY_MINUS, KEY_KP_SUBTRACT] and not _modal_open():
+		get_viewport().set_input_as_handled()
+		set_zoom_step(SettingsManager.zoom_step + (1 if event.keycode in [KEY_EQUAL, KEY_KP_ADD] else -1))
 		return
 	# Clicking the restaurant takes the keyboard back from a code editor.
 	if event is InputEventMouseButton and event.pressed:
@@ -2343,7 +2409,7 @@ func _check_miso_quest(delta: float) -> void:
 		if ok:
 			if GameState.complete_miso_quest(lv, k):
 				hud.clear_notices("Chef Miso: not quite yet")
-				if guide and guide.is_touring() and guide.current_step().has("quest_index") and lv <= 3:
+				if guide and guide.is_touring() and guide.current_step().has("quest_index"):
 					return  # Chef Miso's box says "Quest done!" with the quick check
 				var left: int = MisoQuests.for_level(lv).size() - (k + 1)
 				hud.notify("Chef Miso Quest done!", "%s  ✔%s" % [q.topic, (("   Chef Miso has your next task." if guide and guide.is_touring() else "   Next quest is in your Quest Log.") if left > 0 else "   Level Challenge unlocked!")],

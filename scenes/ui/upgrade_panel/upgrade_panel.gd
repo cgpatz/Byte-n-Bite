@@ -53,6 +53,19 @@ func _refresh() -> void:
 		var next: RestaurantLevelData = gs.level_data(gs.restaurant_level + 1)
 		upgrade_button.text = "Upgrade to %s (%d coins)" % [next.display_name, d.upgrade_cost]
 		upgrade_button.disabled = not gs.can_upgrade_restaurant()
+		# Say what's still missing instead of a greyed-out gold button.
+		var need: Array = []
+		if gs.money < d.upgrade_cost:
+			need.append("%d more coins" % (d.upgrade_cost - gs.money))
+		var gl: int = gs.goals_left().size()
+		if gl > 0:
+			need.append("%d goal%s" % [gl, "" if gl == 1 else "s"])
+		var cl: int = gs.challenges_left().size()
+		if cl > 0:
+			need.append("%d challenge%s" % [cl, "" if cl == 1 else "s"])
+		if not need.is_empty():
+			level_info.text += "\nStill needed: " + ", ".join(need) + " (see Quests)."
+	upgrade_button.theme_type_variation = "PaperButton" if upgrade_button.disabled else "PaperButtonGold"
 
 	seating_info.text = "Tables: %d / %d  ·  Seats: %d  ·  Up to %d chairs per table" % [
 		gs.tables_owned(), gs.table_limit(), gs.total_seats(), d.max_chairs_per_table]

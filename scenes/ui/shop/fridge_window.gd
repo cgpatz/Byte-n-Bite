@@ -151,7 +151,7 @@ func _slot(ing: String, row: int, col: int) -> void:
 		# Same wording as the Stats window and Market ("Restaurant Lv 3"), and
 		# dark enough to read on the blue shelf (WCAG AA 4.5:1).
 		var tag := "Restaurant\nLv %d" % need if need > GameState.restaurant_level else "Café"
-		Art.label(_slots, tag, Vector2(x0, shelf - 46), 15, Color("2c3d48"), true, w, HORIZONTAL_ALIGNMENT_CENTER)
+		Art.label(_slots, tag, Vector2(x0, shelf - 46), 16, Color("2c3d48"), true, w, HORIZONTAL_ALIGNMENT_CENTER)
 		return
 	var n := GameState.stock_of(ing)
 	Art.label(_slots, Market.title(ing), Vector2(x0, top + 8), 17 if ing.length() <= 9 else 15, dark, true, w, HORIZONTAL_ALIGNMENT_CENTER)

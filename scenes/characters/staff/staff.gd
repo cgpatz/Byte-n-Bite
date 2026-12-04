@@ -355,7 +355,10 @@ func run_program() -> void:
 			world.on_run_finished(self)
 		return
 	var back := _return_unused()
-	_log("[color=#b9a58a]▶ %s starts working (hands and plate cleared%s).[/color]" % [staff_name, back])
+	# Plain words for beginners (was "starts working (hands and plate cleared)").
+	_log("[color=#b9a58a]▶ %s starts your program.[/color]" % staff_name)
+	if back != "":
+		_log("[color=#b9a58a]  (%s)[/color]" % back)
 	for note in interp.notes:
 		_log("[color=#c9952f]Note: %s[/color]" % String(note).replace("[", "[lb]"))
 	held = {}
@@ -527,8 +530,8 @@ func _return_unused() -> String:
 	var parts: Array = []
 	for ing in back:
 		GameState.add_ingredient(ing, back[ing])
-		parts.append("%d %s" % [back[ing], ing])
-	return "; unused %s went back to stock" % ", ".join(parts)
+		parts.append("%d %s" % [back[ing], String(ing).to_lower().replace("_", " ")])
+	return "%s left over from last time went back to the fridge" % " and ".join(parts)
 
 
 ## The station in this restaurant that cooks an ingredient ("" if none).

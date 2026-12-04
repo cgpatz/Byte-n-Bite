@@ -110,6 +110,7 @@ func run(level: int, replay := false) -> void:
 	if not game.programming_panel.opened.is_connected(_on_editor_opened):
 		game.programming_panel.opened.connect(_on_editor_opened)
 	_root.show()
+	set_hidden(_hidden)  # stays hidden / moved for the whole session
 	_i = -1
 	# Coming back to a level whose coding quests were started: skip the tour
 	# and continue with the next unfinished quest.
@@ -145,6 +146,7 @@ func _next_step() -> void:
 		_end()
 		return
 	var st: Dictionary = _steps[_i]
+	_ping_mini()
 	if st.has("stage"):
 		_step_label.text = "%s  ·  %s" % ["Quest %d" % (int(st.qn) + 1), {"Watch": "① Watch", "Try": "② Try", "Check": "③ Check"}.get(st.stage, st.stage)]
 	else:
@@ -195,6 +197,10 @@ func _next_step() -> void:
 		_start_demo(String(st.demo))
 	elif st.has("quest_index") and pp.visible:
 		_apply_frame(st)
+	if st.get("setup", "") == "dirty_plates":
+		# The wash quest needs something to wash.
+		GameState.dirty_plates = maxi(GameState.dirty_plates, 3)
+		GameState.plates_changed.emit()
 	if st.get("load_eggsilog", false):
 		var qs: Array = MisoQuests.for_level(_level)
 		for q in qs:
@@ -226,7 +232,7 @@ func _next_step() -> void:
 	_more.text = "Space = next" if _waiting_click else "Do the task to continue"
 	if _next_btn:
 		_next_btn.visible = _waiting_click
-		_skip_btn.visible = _level <= 3 or not st.has("quest_index")
+		_skip_btn.visible = true
 	if _ex_btn:
 		# The hint ladder (Level 1 quests with hints), or the old example peek.
 		var hs: Array = st.get("hints", [])
@@ -270,6 +276,7 @@ func _finish_task(st: Dictionary) -> void:
 
 ## Like _type, but without retyping what is already on screen.
 func _type_keep(bbcode: String) -> void:
+	bbcode = Glossary.linkify(bbcode)
 	var shown := _text.get_total_character_count()
 	_text.text = bbcode
 	if _type_tween:
@@ -756,6 +763,14 @@ func _place_box() -> void:
 	var w := _box.size.x if _box.size.x > 0.0 else BOX_W
 	var x := clampf((left + right - w) / 2.0, 16.0, maxf(16.0, vs.x - w - 16.0))
 	var h := _box_height(vs)
+	_place_mini(vs)
+	if _dragging:
+		return
+	if _user_pos != NO_POS:
+		# The player dragged the box somewhere: keep it there (inside the screen).
+		_box.position = Vector2(clampf(_user_pos.x, 0.0, maxf(0.0, vs.x - w)), clampf(_user_pos.y, 0.0, maxf(0.0, vs.y - h)))
+		_quest.position = _box.position + Vector2(130, -62)
+		return
 	_box.position = _box.position.lerp(Vector2(x, vs.y - h - 16), 0.25)
 	_quest.position = Vector2(x + 130, vs.y - h - 16 - 62)
 
@@ -779,7 +794,18 @@ func _box_height(vs: Vector2) -> float:
 # --- Input ---------------------------------------------------------------------------
 
 func _input(event: InputEvent) -> void:
-	if _i < 0 or not _waiting_click:
+	if _i < 0:
+		return
+	# Dragging the box: follow the mouse anywhere on screen.
+	if _dragging:
+		if event is InputEventMouseMotion:
+			_user_pos = _box.position + event.relative
+			_box.position = _user_pos
+		elif event is InputEventMouseButton and not event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			_dragging = false
+			_box.mouse_default_cursor_shape = Control.CURSOR_ARROW
+		return
+	if not _waiting_click or _hidden:
 		return
 	var focus := _root.get_viewport().gui_get_focus_owner()
 	if focus is TextEdit or focus is LineEdit:
@@ -790,7 +816,26 @@ func _input(event: InputEvent) -> void:
 
 
 func _on_box_input(e: InputEvent) -> void:
-	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+	# Press + move = drag the box. A click without moving still means "Next".
+	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and e.pressed and e.double_click:
+		_reset_box_pos()
+		return
+	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and e.pressed:
+		_press_at = e.global_position
+		return
+	if e is InputEventMouseMotion and _press_at != NO_POS and (e.button_mask & MOUSE_BUTTON_MASK_LEFT) \
+			and e.global_position.distance_to(_press_at) > 8.0:
+		_press_at = NO_POS
+		_dragging = true
+		_user_pos = _box.position
+		_box.mouse_default_cursor_shape = Control.CURSOR_DRAG
+		return
+	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and not e.pressed:
+		if _press_at == NO_POS:
+			return
+		_press_at = NO_POS
+		if Engine.get_process_frames() - _link_frame < 60:
+			return
 		if _type_tween and _type_tween.is_running():
 			_type_tween.kill()
 			_text.visible_ratio = 1.0
@@ -836,7 +881,7 @@ func _build_box() -> void:
 	row.add_child(frame)
 	var face := TextureRect.new()
 	face.texture = load(MENTOR) if ResourceLoader.exists(MENTOR) else null
-	face.custom_minimum_size = Vector2(100, 120)
+	face.custom_minimum_size = Vector2(124, 150)   # bigger bust portrait
 	face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	face.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -882,6 +927,12 @@ func _build_box() -> void:
 	_text.add_theme_color_override("default_color", Paper.INK)
 	_text.add_theme_constant_override("line_separation", 2)
 	v.add_child(_text)
+	_text.meta_underlined = true
+	_text.meta_hover_started.connect(func(m): _show_word(String(m)))
+	_text.meta_hover_ended.connect(func(_m): _hide_word())
+	_text.meta_clicked.connect(func(m):
+		_link_frame = Engine.get_process_frames()   # a tap on a word is not "Next"
+		_show_word(String(m)))
 	_quiz_box = HFlowContainer.new()
 	_quiz_box.add_theme_constant_override("h_separation", 10)
 	_quiz_box.add_theme_constant_override("v_separation", 8)
@@ -915,17 +966,167 @@ func _build_box() -> void:
 	_ex_btn.pressed.connect(_toggle_example)
 	_ex_btn.hide()
 	foot.add_child(_ex_btn)
-	_skip_btn = Paper.button("Skip tour", false, 17)
-	_skip_btn.custom_minimum_size = Vector2(130, 46)
-	_skip_btn.tooltip_text = "Skip the tour (Chef Miso's C quests stay in your Quest Log)"
-	_skip_btn.pressed.connect(_skip_tour)
-	foot.add_child(_skip_btn)
+	# Skip lives in the header as a small text link (it used to sit next to Next
+	# and looked like it, so players clicked it by mistake), and it asks twice.
+	_skip_btn = Button.new()
+	_skip_btn.text = "Skip tutorial"
+	_skip_btn.flat = true
+	_skip_btn.focus_mode = Control.FOCUS_NONE
+	_skip_btn.add_theme_font_size_override("font_size", 16)
+	for c in ["font_color", "font_focus_color"]:
+		_skip_btn.add_theme_color_override(c, Color(Paper.INK_SOFT, 0.8))
+	_skip_btn.add_theme_color_override("font_hover_color", Paper.INK)
+	_skip_btn.add_theme_color_override("font_pressed_color", Paper.INK)
+	_skip_btn.tooltip_text = "Skip Chef Miso's tutorial (his C quests stay in your Quest Log)"
+	_skip_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_skip_btn.pressed.connect(_on_skip_pressed)
+	head.add_child(_skip_btn)
+	# Hide (−): folds the box into a small "Chef Miso" tab at the bottom left.
+	var hide_btn := Paper.button("−", false, 22)
+	hide_btn.custom_minimum_size = Vector2(44, 38)
+	hide_btn.focus_mode = Control.FOCUS_NONE
+	hide_btn.tooltip_text = "Hide Chef Miso's box (click the Chef Miso tab to bring it back)"
+	hide_btn.pressed.connect(func(): set_hidden(true))
+	head.add_child(hide_btn)
+	_box.tooltip_text = "Drag to move Chef Miso's box · double-click to put it back"
 	_next_btn = Paper.button("Next ▸", true, 17)
 	_next_btn.custom_minimum_size = Vector2(118, 46)
 	_next_btn.pressed.connect(_advance)
 	foot.add_child(_next_btn)
 	var vs := Vector2(1920, 1080)
 	_box.position = Vector2(16, vs.y - BOX_H - 16)
+	_build_mini()
+
+
+# --- Tap-to-explain words -------------------------------------------------------------
+
+const Glossary := preload("res://data/help/glossary.gd")
+var _word_card: PanelContainer
+var _word_text: RichTextLabel
+var _link_frame := -1000
+
+
+func _show_word(key: String) -> void:
+	var bb := Glossary.explain(key)
+	if bb == "":
+		return
+	if _word_card == null:
+		_word_card = PanelContainer.new()
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color("1d140f", 0.98)
+		sb.border_color = Color("9ec9ff")
+		sb.set_border_width_all(2)
+		sb.set_corner_radius_all(12)
+		sb.set_content_margin_all(14)
+		_word_card.add_theme_stylebox_override("panel", sb)
+		_word_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_word_text = RichTextLabel.new()
+		_word_text.bbcode_enabled = true
+		_word_text.fit_content = true
+		_word_text.scroll_active = false
+		_word_text.custom_minimum_size.x = 380
+		_word_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_word_text.add_theme_font_size_override("normal_font_size", 18)
+		_word_text.add_theme_font_size_override("bold_font_size", 18)
+		_word_text.add_theme_font_size_override("mono_font_size", 18)
+		_word_text.add_theme_color_override("default_color", Paper.INK)
+		_word_card.add_child(_word_text)
+		_root.add_child(_word_card)
+	_word_text.text = bb
+	_word_card.reset_size()
+	_word_card.show()
+	var vs := _root.get_viewport_rect().size
+	var mp := _root.get_viewport().get_mouse_position()
+	_word_card.position = Vector2(clampf(mp.x - 40, 8, vs.x - _word_card.size.x - 8), clampf(mp.y - _word_card.size.y - 18, 8, vs.y - _word_card.size.y - 8))
+
+
+func _hide_word() -> void:
+	if _word_card:
+		_word_card.hide()
+
+
+# --- Move / hide the box -------------------------------------------------------------
+
+const NO_POS := Vector2(-99999, -99999)
+## Where the player dragged the box (NO_POS = automatic place). Kept for the session.
+static var _user_pos := NO_POS
+static var _hidden := false
+var _dragging := false
+var _press_at := NO_POS
+var _mini: Button
+var _mini_pulse: Tween
+
+
+func _build_mini() -> void:
+	_mini = Paper.button("Chef Miso  ▴", true, 18)
+	_mini.custom_minimum_size = Vector2(190, 48)
+	_mini.focus_mode = Control.FOCUS_NONE
+	_mini.tooltip_text = "Show Chef Miso's box again"
+	_mini.pressed.connect(func(): set_hidden(false))
+	_mini.hide()
+	_root.add_child(_mini)
+
+
+func _place_mini(vs: Vector2) -> void:
+	if _mini and _mini.visible:
+		# Bottom centre, just right of the side rail.
+		_mini.position = Vector2(150, vs.y - _mini.size.y - 16)
+
+
+## Hide or show Chef Miso's box. While hidden, Space does nothing, and the
+## tab glows when he has something new to say.
+func set_hidden(on: bool) -> void:
+	_hidden = on
+	_box.visible = not on
+	_hide_word()
+	if _example_card:
+		_example_card.visible = _example_card.visible and not on
+	_mini.visible = on
+	_mini.text = "Chef Miso  ▴"
+	if _mini_pulse:
+		_mini_pulse.kill()
+	_mini.modulate = Color.WHITE
+	if not on and _example_code != "":
+		_show_example(_example_code)
+
+
+func _ping_mini() -> void:
+	if not _hidden or _mini == null:
+		return
+	_mini.text = "Chef Miso  •  new"
+	if _mini_pulse:
+		_mini_pulse.kill()
+	_mini_pulse = create_tween().set_loops()
+	_mini_pulse.tween_property(_mini, "modulate", Color(1.25, 1.25, 1.25), 0.5)
+	_mini_pulse.tween_property(_mini, "modulate", Color.WHITE, 0.5)
+
+
+func _reset_box_pos() -> void:
+	_user_pos = NO_POS
+	_dragging = false
+
+
+var _skip_armed := false
+
+
+## First click: "Really skip? Click again" (3 s). Second click: skip.
+func _on_skip_pressed() -> void:
+	if not _skip_armed:
+		_skip_armed = true
+		_skip_btn.text = "Really skip? Click again"
+		_skip_btn.add_theme_color_override("font_color", Paper.RED)
+		await get_tree().create_timer(3.0).timeout
+		if _skip_armed:
+			_disarm_skip()
+		return
+	_disarm_skip()
+	_skip_tour()
+
+
+func _disarm_skip() -> void:
+	_skip_armed = false
+	_skip_btn.text = "Skip tutorial"
+	_skip_btn.add_theme_color_override("font_color", Color(Paper.INK_SOFT, 0.8))
 
 
 ## Skip tour: jump to Chef Miso's first coding quest, or end the tour if the
@@ -1010,7 +1211,8 @@ func _draw_arrow() -> void:
 
 
 func _type(bbcode: String) -> void:
-	_text.text = bbcode
+	_hide_word()
+	_text.text = Glossary.linkify(bbcode)
 	_text.visible_ratio = 0.0
 	if _type_tween:
 		_type_tween.kill()
@@ -1077,7 +1279,7 @@ func steps_for(level: int) -> Array:
 		for h in q.get("hints", []):
 			hints.append(String(h).replace("{who}", who).replace("{name}", _player_name()))
 		qsteps.append({"quest_index": k, "example": q.example, "point": "code_body", "customer": q.get("customer", ""), "broken": q.get("broken", ""), "starter": q.get("starter", ""),
-			"mode": q.get("mode", ""), "editable": q.get("editable", []), "hints": hints, "stage": "Try", "qn": k,
+			"mode": q.get("mode", ""), "editable": q.get("editable", []), "hints": hints, "stage": "Try", "qn": k, "setup": q.get("setup", ""),
 			"do": String(q.do).replace("{who}", who), "until": "miso:%d" % k,
 			"say": head + String(q.say).replace("{who}", who)})
 		# 3 Check: one quick question.
@@ -1159,17 +1361,18 @@ func _walkthrough_steps(level: int) -> Array:
 				{"say": "Loops done! Try a waiter that loops [b]take_order()[/b] + [b]post_order()[/b], and a cook that loops [b]check_counter()[/b]. [b]stock()[/b], [b]doneness()[/b] and [b]flip()[/b] help too. [b]Lessons[/b] ([b]T[/b]) explains them.", "point": "board"},
 			]
 		4:
+			# Dec 4: short intro, then Watch -> Try -> Check quests (like Levels 1-3).
 			return [
 				{"say": "Welcome to the [b]Busy Eatery[/b]! Big dishes need many ingredients, and [b]arrays[/b] keep a whole list of values in one variable."},
-				{"say": "[b]recipe(DISH, items)[/b] fills an array with a dish's ingredients, [b]cook_station(ING)[/b] says where to cook each one, and [b]orders(list)[/b] copies the waiting tickets."},
-				{"do": "Press [b]T[/b] for Lesson 4: Arrays.", "say": "Now for arrays. Press [b]T[/b].", "until": "lessons", "point": "hud:tutorial"},
+				{"quests_here": true},
+				{"say": "Arrays done! [b]recipe()[/b] + [b]cook_station()[/b] in one loop can cook any dish, and [b]orders(list)[/b] copies the waiting tickets. [b]Lessons[/b] ([b]T[/b]) has the whole chapter.", "point": "goals"},
 			]
 		5:
 			return [
 				{"say": "Welcome to the [b]Grand Restaurant[/b]! Programs get long here, so you'll write your [b]own functions[/b] and reuse them."},
-				{"say": "Big kitchens run on [b]plates[/b]: each dish takes a clean one from the [b]DISH_RACK[/b], and served plates come back dirty to the [b]SINK[/b]. [b]wash()[/b] cleans one, so a washing function will come in handy!", "point": "sink"},
-				{"do": "Open your Library ([b]L[/b]).", "say": "Functions you save in the [b]Library[/b] can be used by every staff member. Open it with [b]L[/b].", "until": "library", "point": "hud:library"},
-				{"do": "Press [b]T[/b] for Lesson 5: Functions.", "say": "Tick a slot's [b]Use[/b] box to share it. Now press [b]T[/b] for the last lesson!", "until": "lessons", "point": "hud:tutorial"},
+				{"say": "Big kitchens run on [b]plates[/b]: each dish takes a clean one from the [b]DISH_RACK[/b], and served plates come back dirty to the [b]SINK[/b].", "point": "sink"},
+				{"quests_here": true},
+				{"say": "Functions done! Save the ones you like in your [b]Library[/b] ([b]L[/b]) so every staff member can use them. That's every C idea, chef. Congratulations! ★", "point": "hud:library"},
 			]
 	return []
 
@@ -1228,7 +1431,7 @@ func _show_example(code: String) -> void:
 		_example_text.add_theme_color_override("default_color", Color(0.85, 0.95, 0.78))
 		v.add_child(_example_text)
 		_root.add_child(_example_card)
-	_example_card.visible = code != ""
+	_example_card.visible = code != "" and not _hidden
 	if code != "":
 		_example_text.text = code
 		_example_card.reset_size()
@@ -1239,4 +1442,7 @@ func _place_example() -> void:
 		return
 	_example_card.reset_size()
 	var q_top := _quest.position.y if _quest.visible else _box.position.y
-	_example_card.position = Vector2(_box.position.x + BOX_W - _example_card.size.x - 10, q_top - _example_card.size.y - 10)
+	var y := q_top - _example_card.size.y - 10
+	if y < 10.0:  # box dragged near the top: show the example under it
+		y = _box.position.y + _box.size.y + 10
+	_example_card.position = Vector2(_box.position.x + BOX_W - _example_card.size.x - 10, y)

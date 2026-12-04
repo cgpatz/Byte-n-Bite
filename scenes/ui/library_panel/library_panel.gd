@@ -34,9 +34,9 @@ func _build() -> void:
 	# Note with the instructions.
 	Art.panel(frame, "library/note_paper.png", Rect2(224, 180, 1472, 96), [2, 2, 4, 4])
 	Art.image(frame, "library/pin_red.png", Vector2(950, 170))
-	Art.label(frame, "Write a function once, then call it from every staff member's program.", Vector2(248, 192), 22, Art.INK)
+	Art.label(frame, "Write a function once, then call it from every staff member's program.", Vector2(248, 192), 22, Art.SOFT_TEXT)
 	Art.label(frame, "Keep different sets of code in the 6 slots below. Only slots with \"Use in staff programs\" ticked are shared with your staff.",
-		Vector2(248, 228), 18, Art.INK_SOFT)
+		Vector2(248, 228), 18, Art.SOFT_MUTED)
 
 	# Slot tabs.
 	var w := (1472.0 - 5 * 16) / 6.0
@@ -67,8 +67,8 @@ func _build() -> void:
 	_name_edit.position = Vector2(370, 780)
 	_name_edit.size = Vector2(420, 56)
 	_name_edit.add_theme_font_size_override("font_size", 22)
-	_name_edit.add_theme_color_override("font_color", Art.INK)
-	_name_edit.add_theme_color_override("caret_color", Art.INK)
+	_name_edit.add_theme_color_override("font_color", Art.SOFT_TEXT)
+	_name_edit.add_theme_color_override("caret_color", Art.SOFT_TEXT)
 	var paper := Art.style("library/note_paper.png", [2, 2, 4, 4], Vector4(14, 6, 18, 10))
 	_name_edit.add_theme_stylebox_override("normal", paper)
 	_name_edit.add_theme_stylebox_override("focus", StyleBoxEmpty.new())

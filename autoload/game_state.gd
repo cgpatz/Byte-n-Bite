@@ -66,15 +66,93 @@ const MANAGER_LOOKS := [
 	["bunny", "Bunny"], ["frog", "Frog"], ["bear", "Bear"],
 ]
 var manager_look := "cat"
+## The Manager Lv 10 reward: a chef hat on the manager (Stats > Change look).
+var manager_hat := false
+const HAT_LEVEL := 10
+var _hat_cache := {}
+
+
+func hat_unlocked() -> bool:
+	return player_level >= HAT_LEVEL
 
 
 ## Walk sheet for a manager look (the cat when the look is unknown).
-static func manager_texture(look: String) -> Texture2D:
+## hat: -1 = as saved (only once unlocked), 0 = no hat, 1 = with the hat.
+func manager_texture(look: String, hat := -1) -> Texture2D:
+	var base: Texture2D = null
 	if look != "cat":
 		var p := "res://assets/character/managers/%s_sheet.png" % look
 		if ResourceLoader.exists(p):
-			return load(p)
-	return load("res://assets/character/manager_sheet.png")
+			base = load(p)
+	if base == null:
+		base = load("res://assets/character/manager_sheet.png")
+	var want := hat == 1 or (hat == -1 and manager_hat and hat_unlocked())
+	if not want or base == null:
+		return base
+	if not _hat_cache.has(look):
+		_hat_cache[look] = _with_hat(base)
+	return _hat_cache[look]
+
+
+## Draws a small white chef hat on top of the head in every frame of a
+## 4 x 4 walk sheet (the head = first row that is at least 6 px wide).
+static func _with_hat(base: Texture2D) -> Texture2D:
+	var img := base.get_image()
+	img.convert(Image.FORMAT_RGBA8)
+	var fw := img.get_width() / 4
+	var fh := img.get_height() / 4
+	var outline := Color("2a1c13")
+	var white := Color("f6f2ea")
+	var shade := Color("c9c2b6")
+	for fy in 4:
+		for fx in 4:
+			var ox := fx * fw
+			var oy := fy * fh
+			var head := -1
+			var cx := 0.0
+			for y in fh:
+				# Longest solid run in the row (two ears side by side don't count).
+				var best := 0
+				var best_end := 0
+				var run := 0
+				for x in fw:
+					run = run + 1 if img.get_pixel(ox + x, oy + y).a > 0.5 else 0
+					if run > best:
+						best = run
+						best_end = x
+				if best >= 6:
+					head = y
+					cx = best_end - (best - 1) / 2.0
+					break
+			if head < 0:
+				continue
+			# 10 px puff (4 rows) over an 8 px band (2 rows), resting on the head.
+			var band_y := head - 1
+			var left := int(round(cx - 4.5))
+			var rows := [
+				[band_y - 5, 1, 8], [band_y - 4, 0, 10], [band_y - 3, 0, 10], [band_y - 2, 0, 10],
+				[band_y - 1, 1, 8], [band_y, 1, 8],
+			]
+			for r in rows:
+				var y: int = r[0]
+				if y < 0:
+					continue
+				for i in int(r[2]):
+					var x: int = left + int(r[1]) + i
+					if x < 0 or x >= fw:
+						continue
+					var edge: bool = i == 0 or i == int(r[2]) - 1 or r == rows[0]
+					var c := outline if edge else (shade if r == rows[4] or (r == rows[3] and i > 6) else white)
+					img.set_pixel(ox + x, oy + y, c)
+			# Band bottom line.
+			for i in 8:
+				var x2: int = left + 1 + i
+				if band_y + 1 < fh and x2 >= 0 and x2 < fw:
+					img.set_pixel(ox + x2, oy + band_y + 1, outline)
+	var out := ImageTexture.create_from_image(img)
+	# Same "_sheet.png" naming so PixelArt treats it as a 4 x 4 walk sheet.
+	out.resource_path = base.resource_path.replace("_sheet.png", "_hat_sheet.png")
+	return out
 
 ## Stats: dishes served per dish name ({"EGGSILOG": 3}) and coins earned from sales.
 var dishes_served := {}
@@ -197,6 +275,7 @@ func reset() -> void:
 	game_name = ""
 	manager_name = "Manager"
 	manager_look = "cat"
+	manager_hat = false
 	dishes_served = {}
 	coins_from_sales = 0
 	customers_lost = 0
@@ -240,7 +319,7 @@ func reset() -> void:
 ## Gameplay state written to the save file.
 func to_save() -> Dictionary:
 	return {
-		"game_name": game_name, "manager_name": manager_name, "manager_look": manager_look,
+		"game_name": game_name, "manager_name": manager_name, "manager_look": manager_look, "manager_hat": manager_hat,
 		"money": money, "restaurant_level": restaurant_level,
 		"player_level": player_level, "player_exp": player_exp,
 		"table_chairs": table_chairs,
@@ -269,6 +348,7 @@ func from_save(d: Dictionary) -> void:
 	game_name = str(d.get("game_name", ""))
 	manager_name = str(d.get("manager_name", "Manager"))
 	manager_look = str(d.get("manager_look", "cat"))
+	manager_hat = bool(d.get("manager_hat", false))
 	var chairs: Array[int] = []
 	for c in d.get("table_chairs", START_SEATING):
 		chairs.append(int(c))
@@ -388,7 +468,10 @@ func add_exp(amount: int, _source := "") -> void:
 		money += Progression.LEVEL_COINS.get(player_level, 0)
 		if player_level in Progression.FREE_STAFF_UPGRADE_AT:
 			free_staff_upgrades += 1
-		player_leveled_up.emit(player_level, Progression.reward_lines(player_level))
+		var lines: Array = Progression.reward_lines(player_level)
+		if player_level == HAT_LEVEL:
+			lines.append("Chef hat unlocked (Stats > Change look)")
+		player_leveled_up.emit(player_level, lines)
 	if player_level >= Progression.MAX_PLAYER_LEVEL:
 		player_exp = 0
 	player_exp_changed.emit(player_level, player_exp, exp_needed())

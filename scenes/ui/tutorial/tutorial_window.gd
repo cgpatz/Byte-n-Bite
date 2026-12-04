@@ -1,4 +1,6 @@
 extends "res://scenes/ui/common/art_window.gd"
+
+const KitchenClip := preload("res://scenes/ui/tutorial/kitchen_clip.gd")
 ## Lessons (T). Two tabs:
 ##  Lessons: Chef Miso's C lessons, one per restaurant level. Each page is
 ##   short and hands-on: Chef Miso explains the idea in a speech bubble, the key
@@ -83,7 +85,7 @@ class SandboxHost:
 			if a is int and (Kitchen.is_item(a) or Kitchen.is_dish(a) or (name in ["go_to", "move_to"] and Kitchen.is_station(a))):
 				n = Kitchen.name_of(a)
 			shown.append(n)
-		said.call("[color=#3f6a2a]→ %s: %s(%s)[/color]\n" % [staff_name, name, ", ".join(shown)])
+		said.call("[color=#9fd98a]→ %s: %s(%s)[/color]\n" % [staff_name, name, ", ".join(shown)])
 		await tree.create_timer(0.12).timeout
 		match name:
 			"pick_up":
@@ -108,9 +110,8 @@ func _build() -> void:
 	sheet.size = Vector2(1616, 1000)
 	sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# Notebook cover: plain kraft paper, a shade darker than the pages inside.
-	var cover := Paper.flat(0.0, Color("dcc79d"), 18)
-	cover.set_border_width_all(6)
-	cover.shadow_size = 8
+	var cover := Paper.flat(0.0, Color(0.169, 0.110, 0.075, 0.97), 24)
+	cover.shadow_size = 10
 	sheet.add_theme_stylebox_override("panel", cover)
 	frame.add_child(sheet)
 	add_title_card("library/title_paper.png", "C Lessons", Vector2(184, 64))
@@ -169,7 +170,7 @@ func _build_lessons() -> void:
 	# Left: lesson list + Chef Miso.
 	Art.panel(root, "stats/profile_card.png", Rect2(184, 184, 440, 832), [2, 2, 4, 4])
 	Art.image(root, "library/pin_red.png", Vector2(396, 174))
-	Art.label(root, "One lesson per level", Vector2(208, 204), 20, Art.INK_SOFT)
+	Art.label(root, "One lesson per level", Vector2(208, 204), 20, Art.SOFT_MUTED)
 	for i in Lessons.LESSONS.size():
 		var b := Button.new()
 		b.position = Vector2(204, 244 + i * 88)
@@ -197,8 +198,8 @@ func _build_lessons() -> void:
 	Art.panel(root, "library/note_paper.png", Rect2(660, 184, 1080, 832), [2, 2, 8, 8])
 	Art.image(root, "library/pin_blue.png", Vector2(690, 176))
 	Art.image(root, "library/pin_blue.png", Vector2(1700, 176))
-	_title = Art.label(root, "", Vector2(700, 206), 40, Art.INK, false, 780, HORIZONTAL_ALIGNMENT_LEFT, Art.serif())
-	_page_label = Art.label(root, "", Vector2(1480, 210), 20, Art.INK_SOFT, false, 220, HORIZONTAL_ALIGNMENT_RIGHT)
+	_title = Art.label(root, "", Vector2(700, 206), 40, Art.SOFT_TEXT, false, 780, HORIZONTAL_ALIGNMENT_LEFT, Art.serif())
+	_page_label = Art.label(root, "", Vector2(1480, 210), 20, Art.SOFT_MUTED, false, 220, HORIZONTAL_ALIGNMENT_RIGHT)
 	_progress = Control.new()
 	_progress.position = Vector2(1300, 244)
 	_progress.size = Vector2(400, 20)
@@ -223,7 +224,7 @@ func _build_lessons() -> void:
 	_prev.pressed.connect(func(): _show_lesson(_lesson, _page - 1))
 	_next = _btn(root, "Next", Rect2(1530, 924, 190, 64), true, 24)
 	_next.pressed.connect(_on_next)
-	_gate = Art.label(root, "", Vector2(1040, 880), 18, Color(0.6, 0.22, 0.1), false, 680, HORIZONTAL_ALIGNMENT_RIGHT)
+	_gate = Art.label(root, "", Vector2(1040, 880), 18, Color("ffab96"), false, 680, HORIZONTAL_ALIGNMENT_RIGHT)
 
 
 ## Opens the lesson for a restaurant level, from its first page.
@@ -354,7 +355,7 @@ func _style_lesson_buttons() -> void:
 			(sty as StyleBoxEmpty).content_margin_left = 16
 		for k in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
 			b.add_theme_stylebox_override(k, sty)
-		var col := Art.INK if open else Art.INK_LOCKED
+		var col := Art.SOFT_TEXT if open else Art.SOFT_LOCKED
 		for k in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_disabled_color", "font_focus_color"]:
 			b.add_theme_color_override(k, col)
 		b.icon = null if open else Art.tex("recipe_book/lock.png")
@@ -429,9 +430,7 @@ func _miso_says(bbcode: String, big: bool) -> Control:
 	var bubble := PanelContainer.new()
 	bubble.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(1, 0.98, 0.92)
-	sb.border_color = Color(0.45, 0.3, 0.18)
-	sb.set_border_width_all(3)
+	sb.bg_color = Color("45352b")
 	sb.set_corner_radius_all(18)
 	sb.content_margin_left = 22
 	sb.content_margin_right = 22
@@ -445,7 +444,7 @@ func _miso_says(bbcode: String, big: bool) -> Control:
 	who.text = "Chef Miso"
 	who.add_theme_font_override("font", Art.bold_font())
 	who.add_theme_font_size_override("font_size", 18)
-	who.add_theme_color_override("font_color", Art.RED_HEAD)
+	who.add_theme_color_override("font_color", Art.SOFT_HEAD)
 	v.add_child(who)
 	var r := _rich(bbcode, 24 if big else 23)
 	v.add_child(r)
@@ -467,9 +466,10 @@ func _card(heading: String, bbcode: String, bg: Color) -> Control:
 	var card := PanelContainer.new()
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = bg
-	sb.border_color = bg.darkened(0.35)
-	sb.border_width_left = 8
+	# Soft look: a dark card with a coloured stripe (the old light colour).
+	sb.bg_color = Color("33251c")
+	sb.border_color = bg
+	sb.border_width_left = 6
 	sb.set_corner_radius_all(10)
 	sb.content_margin_left = 22
 	sb.content_margin_right = 20
@@ -483,9 +483,9 @@ func _card(heading: String, bbcode: String, bg: Color) -> Control:
 	h.text = heading
 	h.add_theme_font_override("font", Art.bold_font())
 	h.add_theme_font_size_override("font_size", 22)
-	h.add_theme_color_override("font_color", Art.RED_HEAD)
+	h.add_theme_color_override("font_color", Art.SOFT_HEAD)
 	v.add_child(h)
-	v.add_child(_rich(bbcode.replace("• ", "[color=#c0782a]●[/color] "), 22))
+	v.add_child(_rich(bbcode.replace("• ", "[color=#f2c14e]●[/color] "), 22))
 	return card
 
 
@@ -498,13 +498,13 @@ func _example(code: String) -> Control:
 	h.text = "Example"
 	h.add_theme_font_override("font", Art.bold_font())
 	h.add_theme_font_size_override("font_size", 22)
-	h.add_theme_color_override("font_color", Art.RED_HEAD)
+	h.add_theme_color_override("font_color", Art.SOFT_HEAD)
 	h.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(h)
 	var tip := Label.new()
 	tip.text = "Edit the code, then press Try it   "
 	tip.add_theme_font_size_override("font_size", 18)
-	tip.add_theme_color_override("font_color", Art.INK_SOFT)
+	tip.add_theme_color_override("font_color", Art.SOFT_MUTED)
 	head.add_child(tip)
 	var try_it := _btn(head, "▶ Try it", Rect2(0, 0, 170, 52), true, 22)
 	try_it.custom_minimum_size = Vector2(170, 52)
@@ -554,7 +554,7 @@ func _try_code(code: String, out: RichTextLabel, box: Control, btn: Button) -> v
 	_run_id += 1
 	var my_id := _run_id
 	box.visible = true
-	out.text = "[color=#6b5442]Output[/color]\n"
+	out.text = "[color=#c9b08a]Output[/color]\n"
 	btn.disabled = true
 	var host := SandboxHost.new()
 	host.tree = get_tree()
@@ -567,7 +567,7 @@ func _try_code(code: String, out: RichTextLabel, box: Control, btn: Button) -> v
 		if my_id == _run_id and is_instance_valid(out):
 			out.append_text(t.replace("[", "[lb]")))
 	if not interp.compile(code, GameState.library_slots):
-		out.append_text("[color=#a8321e]%s[/color]\n" % interp.error.get("msg", "Error"))
+		out.append_text("[color=#ffab96]%s[/color]\n" % interp.error.get("msg", "Error"))
 		btn.disabled = false
 		return
 	# Stop runaway examples (shift loops) after a short preview.
@@ -585,11 +585,11 @@ func _try_code(code: String, out: RichTextLabel, box: Control, btn: Button) -> v
 	if my_id != _run_id:
 		interp.stop()
 	elif host.actions >= 24:
-		out.append_text("[color=#8a5a00]… preview stopped here: in the kitchen this keeps going all shift.[/color]\n")
+		out.append_text("[color=#f2c14e]… preview stopped here: in the kitchen this keeps going all shift.[/color]\n")
 	elif not interp.error.is_empty():
-		out.append_text("[color=#a8321e]Line %d: %s[/color]\n" % [interp.error.get("line", 0), interp.error.get("msg", "")])
+		out.append_text("[color=#ffab96]Line %d: %s[/color]\n" % [interp.error.get("line", 0), interp.error.get("msg", "")])
 	else:
-		out.append_text("[color=#2f6a1f]✔ Done![/color]\n")
+		out.append_text("[color=#9fd98a]✔ Done![/color]\n")
 	btn.disabled = false
 	if my_id == _run_id and _mode == Mode.LESSONS and _need_try:
 		_need_try = false
@@ -600,10 +600,10 @@ func _try_code(code: String, out: RichTextLabel, box: Control, btn: Button) -> v
 func _quiz_card(title: String, quiz: Dictionary) -> Control:
 	var card := PanelContainer.new()
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.9, 0.94, 0.98)
-	sb.border_color = Color(0.35, 0.5, 0.7)
-	sb.set_border_width_all(3)
-	sb.set_corner_radius_all(12)
+	sb.bg_color = Color("33251c")
+	sb.border_color = Color("8fb8e8")
+	sb.border_width_left = 6
+	sb.set_corner_radius_all(14)
 	sb.content_margin_left = 22
 	sb.content_margin_right = 22
 	sb.content_margin_top = 12
@@ -617,7 +617,7 @@ func _quiz_card(title: String, quiz: Dictionary) -> Control:
 	h.text = "Quick check  ★" if done else "Quick check  (earn a star)"
 	h.add_theme_font_override("font", Art.bold_font())
 	h.add_theme_font_size_override("font_size", 22)
-	h.add_theme_color_override("font_color", Color(0.2, 0.32, 0.5))
+	h.add_theme_color_override("font_color", Color("9ec9ff"))
 	v.add_child(h)
 	v.add_child(_rich(quiz.q, 22))
 	var feedback := _rich("", 21)
@@ -630,7 +630,7 @@ func _quiz_card(title: String, quiz: Dictionary) -> Control:
 		b.focus_mode = Control.FOCUS_NONE
 		b.add_theme_font_size_override("font_size", 21)
 		b.add_theme_constant_override("outline_size", 0)
-		_answer_look(b, Color(1, 1, 1), Color(0.6, 0.68, 0.8))
+		_answer_look(b, Color("45352b"), Color("57453a"))
 		v.add_child(b)
 		buttons.append(b)
 	v.add_child(feedback)
@@ -638,10 +638,10 @@ func _quiz_card(title: String, quiz: Dictionary) -> Control:
 		buttons[k].pressed.connect(func():
 			var right: bool = k == int(quiz.ok)
 			if right:
-				_answer_look(buttons[k], Color(0.82, 0.95, 0.76), Color(0.3, 0.6, 0.25))
+				_answer_look(buttons[k], Color("2f4a26"), Color("9fd98a"))
 				for b2 in buttons:
 					b2.disabled = true
-				feedback.text = "[color=#2f6a1f][b]Correct![/b][/color] " + quiz.why
+				feedback.text = "[color=#9fd98a][b]Correct![/b][/color] " + quiz.why
 				if _mode == Mode.LESSONS and _need_quiz:
 					_need_quiz = false
 					_update_gate()
@@ -651,11 +651,11 @@ func _quiz_card(title: String, quiz: Dictionary) -> Control:
 					_pop(h)
 					_style_lesson_buttons()
 			else:
-				_answer_look(buttons[k], Color(1, 0.86, 0.82), Color(0.75, 0.3, 0.2))
+				_answer_look(buttons[k], Color("4a2621"), Color("ffab96"))
 				buttons[k].disabled = true
-				feedback.text = "[color=#9a3a20][b]Not quite.[/b][/color] Try another answer!")
+				feedback.text = "[color=#ffab96][b]Not quite.[/b][/color] Try another answer!")
 	if done:
-		feedback.text = "[color=#2f6a1f]You already got this one. ★[/color]"
+		feedback.text = "[color=#9fd98a]You already got this one. ★[/color]"
 	return card
 
 
@@ -667,13 +667,13 @@ func _answer_look(b: Button, bg: Color, border: Color) -> void:
 	sb.set_corner_radius_all(8)
 	sb.content_margin_left = 10
 	var hov := sb.duplicate() as StyleBoxFlat
-	hov.bg_color = bg.lerp(Color(1, 0.95, 0.75), 0.5)
+	hov.bg_color = bg.lightened(0.12)
 	for k in ["normal", "disabled", "focus"]:
 		b.add_theme_stylebox_override(k, sb)
 	for k in ["hover", "pressed", "hover_pressed"]:
 		b.add_theme_stylebox_override(k, hov)
 	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_disabled_color", "font_focus_color"]:
-		b.add_theme_color_override(k, Art.INK)
+		b.add_theme_color_override(k, Art.SOFT_TEXT)
 
 
 func _pop(c: Control) -> void:
@@ -694,7 +694,7 @@ func _rich(bbcode: String, fs: int) -> RichTextLabel:
 	r.add_theme_font_size_override("mono_font_size", fs - 2)
 	r.add_theme_font_override("bold_font", Art.bold_font())
 	r.add_theme_font_override("mono_font", Art.mono())
-	r.add_theme_color_override("default_color", Art.INK)
+	r.add_theme_color_override("default_color", Art.SOFT_TEXT)
 	r.add_theme_constant_override("line_separation", 6)
 	r.text = bbcode
 	return r
@@ -751,7 +751,7 @@ func _build_functions() -> void:
 	var root := _functions_root
 	Art.panel(root, "stats/profile_card.png", Rect2(184, 184, 520, 832), [2, 2, 4, 4])
 	Art.image(root, "library/pin_red.png", Vector2(430, 174))
-	Art.label(root, "Click a topic to learn it", Vector2(208, 204), 20, Art.INK_SOFT)
+	Art.label(root, "Click a topic to learn it", Vector2(208, 204), 20, Art.SOFT_MUTED)
 	var scroll := ScrollContainer.new()
 	scroll.position = Vector2(200, 240)
 	scroll.size = Vector2(492, 760)
@@ -815,12 +815,12 @@ func _fill_entries() -> void:
 
 
 func _style_entry(b: Button, on: bool) -> void:
-	var col := Art.INK_LOCKED if b.get_meta("locked") else Art.INK
+	var col := Art.SOFT_LOCKED if b.get_meta("locked") else Art.SOFT_TEXT
 	for k in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
-		b.add_theme_color_override(k, Color(0.29, 0.15, 0.06) if on else col)
+		b.add_theme_color_override(k, Art.SOFT_TEXT if on else col)
 	var sel := Art.style("recipe_book/row_selected.png", [2, 2, 2, 2], Vector4(14, 2, 10, 2))
 	var hover := StyleBoxFlat.new()
-	hover.bg_color = Color(0.9, 0.8, 0.6, 0.5)
+	hover.bg_color = Color(1, 1, 1, 0.08)
 	hover.content_margin_left = 14
 	var none := StyleBoxEmpty.new()
 	none.content_margin_left = 14
@@ -839,13 +839,20 @@ func _show_entry(i: int) -> void:
 	for c in _help.get_children():
 		c.queue_free()
 	var t := _heading(e.title, 44)
-	t.add_theme_color_override("font_color", Art.INK)
+	t.add_theme_color_override("font_color", Art.SOFT_TEXT)
 	_help.add_child(t)
-	_help.add_child(_text(e.group, 18, Art.INK_SOFT))
+	_help.add_child(_text(e.group, 18, Art.SOFT_MUTED))
 	if e.level > GameState.restaurant_level:
-		_help.add_child(_text("Unlocks at Restaurant Level %d. You can read about it now." % e.level, 19, Color(0.7, 0.2, 0.12), true))
+		_help.add_child(_text("Unlocks at Restaurant Level %d. You can read about it now." % e.level, 19, Color("ffab96"), true))
 	_help.add_child(_heading("Syntax", 26))
 	_help.add_child(_code_card(e.syntax))
+	# Short animated clip: Jane acts the function out in a mini kitchen.
+	if KitchenClip.has_clip(e.id):
+		_help.add_child(_heading("Watch it", 26))
+		var clip = KitchenClip.new()
+		clip.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		_help.add_child(clip)
+		clip.play(e.id)
 	if not e.get("points", []).is_empty():
 		_help.add_child(_heading("Syntax explained", 26))
 		for p in e.points:
@@ -860,12 +867,12 @@ func _show_entry(i: int) -> void:
 	if not e.get("mistakes", []).is_empty():
 		_help.add_child(_heading("Common mistakes", 26))
 		for m in e.mistakes:
-			_help.add_child(_text("•  " + m, 19, Color(0.55, 0.2, 0.12)))
+			_help.add_child(_text("•  " + m, 19, Color("ffab96")))
 	if not e.get("related", []).is_empty():
 		var rel: Array = []
 		for r in e.related:
 			rel.append(r + "()")
-		_help.add_child(_text("See also: " + ", ".join(rel), 19, Art.INK_SOFT, true))
+		_help.add_child(_text("See also: " + ", ".join(rel), 19, Art.SOFT_MUTED, true))
 	if e.get("w3", "") != "":
 		var link := _btn(_help, "Learn more on W3Schools", Rect2(0, 0, 340, 56), false, 20)
 		link.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -880,12 +887,12 @@ func _heading(text: String, fs: int) -> Label:
 	h.text = text
 	h.add_theme_font_override("font", Art.serif() if fs >= 40 else Art.bold_font())
 	h.add_theme_font_size_override("font_size", fs)
-	h.add_theme_color_override("font_color", Art.RED_HEAD)
+	h.add_theme_color_override("font_color", Art.SOFT_HEAD)
 	h.add_theme_constant_override("outline_size", 0)
 	return h
 
 
-func _text(s: String, fs: int, color := Art.INK, bold := false) -> Label:
+func _text(s: String, fs: int, color := Art.SOFT_TEXT, bold := false) -> Label:
 	var t := Label.new()
 	t.text = s
 	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

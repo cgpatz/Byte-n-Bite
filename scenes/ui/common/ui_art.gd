@@ -20,6 +20,63 @@ const RED_HEAD := Color(0.6, 0.2, 0.12)       # headings on paper
 
 static var _cache := {}
 
+# --- Soft look (Dec 4): the pixel-art paper pages become the game's rounded dark
+# panels. Paths listed here are drawn as flat rounded boxes instead of their
+# picture ("" = not drawn at all: pins, ribbons and other decoration).
+# Text on these pages uses SOFT_TEXT / SOFT_MUTED / SOFT_HEAD.
+const SOFT_TEXT := Color("f6ecd7")
+const SOFT_MUTED := Color("c9b08a")
+const SOFT_HEAD := Color("f2c14e")
+const SOFT_LOCKED := Color("a8957c")
+const SOFT := {
+	"library/board.png": [Color(0.169, 0.110, 0.075, 0.97), 24],
+	"stats/profile_card.png": [Color("3a2a20"), 18],
+	"library/note_paper.png": [Color("3a2a20"), 18],
+	"recipe_book/book.png": [Color(0.169, 0.110, 0.075, 0.97), 24],
+	"stats/ledger.png": [Color("33251c"), 16],
+	"stats/stat_tile.png": [Color("45352b"), 14],
+	"stats/title_paper.png": [Color(0, 0, 0, 0), 0],
+	"library/title_paper.png": [Color(0, 0, 0, 0), 0],
+	"recipe_book/badge_level.png": [Color("57453a"), 12],
+	"recipe_book/badge_price.png": [Color("57453a"), 12],
+	"recipe_book/badge_locked.png": [Color("2a1d15"), 12],
+	"recipe_book/row_selected.png": [Color(0.949, 0.757, 0.306, 0.28), 10],
+	"recipe_book/code_card.png": [Color("1d140f"), 14],
+	"library/editor_frame.png": [Color("1d140f"), 14],
+	"library/error_strip.png": [Color(0.878, 0.376, 0.298, 0.22), 12],
+	"library/pin_red.png": "",
+	"library/pin_blue.png": "",
+	"recipe_book/ribbon.png": "",
+	"library/chalk_tray.png": "",
+}
+
+
+static func soft_box(c: Color, r: int, pad := Vector4.ZERO) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = c
+	sb.set_corner_radius_all(r)
+	sb.content_margin_left = pad.x
+	sb.content_margin_top = pad.y
+	sb.content_margin_right = pad.z
+	sb.content_margin_bottom = pad.w
+	sb.anti_aliasing = true
+	return sb
+
+
+## A rounded soft box as a control (for panel() / image() of a SOFT path).
+static func _soft_node(parent: Control, path: String, rect: Rect2) -> Control:
+	var spec = SOFT[path]
+	var p := Panel.new()
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.position = rect.position
+	p.size = rect.size
+	if spec is Array:
+		p.add_theme_stylebox_override("panel", soft_box(spec[0], spec[1]))
+	else:
+		p.visible = false
+	parent.add_child(p)
+	return p
+
 
 ## Texture enlarged 4× (cached). `path` is relative to assets/ui/windows/
 ## ("library/board.png") or a full res:// path.
@@ -43,6 +100,13 @@ static func size_of(path: String) -> Vector2:
 ## A picture at its natural (4×) size.
 static func image(parent: Control, path: String, pos: Vector2, size := Vector2.ZERO) -> TextureRect:
 	var r := TextureRect.new()
+	if SOFT.has(path):
+		r.position = pos
+		r.size = size if size != Vector2.ZERO else size_of(path)
+		r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		parent.add_child(r)
+		_soft_node(r, path, Rect2(Vector2.ZERO, r.size))
+		return r
 	r.texture = tex(path)
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -57,6 +121,14 @@ static func image(parent: Control, path: String, pos: Vector2, size := Vector2.Z
 ## A 9-sliced panel. `m` = border sizes in art pixels [left, top, right, bottom].
 static func panel(parent: Control, path: String, rect: Rect2, m := [4, 4, 4, 4], tile := false) -> NinePatchRect:
 	var p := NinePatchRect.new()
+	if SOFT.has(path):
+		p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		p.position = rect.position
+		p.size = rect.size
+		parent.add_child(p)
+		var inner := _soft_node(p, path, Rect2(Vector2.ZERO, rect.size))
+		inner.set_anchors_preset(Control.PRESET_FULL_RECT)
+		return p
 	p.texture = tex(path)
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -75,6 +147,8 @@ static func panel(parent: Control, path: String, rect: Rect2, m := [4, 4, 4, 4],
 
 ## StyleBox from a 9-sliced picture (for buttons, line edits, badges).
 static func style(path: String, m := [5, 5, 5, 6], content := Vector4(20, 8, 20, 12), tint := Color.WHITE) -> StyleBox:
+	if SOFT.has(path) and SOFT[path] is Array:
+		return soft_box(SOFT[path][0], SOFT[path][1], content)
 	var t := tex(path)
 	if t == null:
 		var flat := StyleBoxFlat.new()
@@ -122,19 +196,13 @@ static func button(parent: Control, text: String, rect: Rect2, gold := false, fo
 
 
 static func set_button_look(b: Button, gold: bool, font_size := 26) -> void:
-	var path := "res://assets/ui/buttons/button_small_gold.png" if gold else "res://assets/ui/buttons/button_small.png"
-	b.add_theme_stylebox_override("normal", style(path))
-	b.add_theme_stylebox_override("hover", style(path, [5, 5, 5, 6], Vector4(20, 8, 20, 12), Color(1.12, 1.08, 1.0)))
-	b.add_theme_stylebox_override("pressed", style(path, [5, 5, 5, 6], Vector4(20, 12, 20, 8), Color(0.85, 0.82, 0.78)))
-	b.add_theme_stylebox_override("hover_pressed", b.get_theme_stylebox("pressed"))
-	# Disabled must LOOK disabled (UX: error prevention): faded plank + muted text.
-	b.add_theme_stylebox_override("disabled", style(path, [5, 5, 5, 6], Vector4(20, 8, 20, 12), Color(0.55, 0.52, 0.5, 0.6)))
-	b.add_theme_stylebox_override("focus", focus_ring())
-	b.add_theme_font_size_override("font_size", font_size)
-	var c := Color(0.29, 0.15, 0.06) if gold else CREAM
-	for k in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
-		b.add_theme_color_override(k, c)
-	b.add_theme_color_override("font_disabled_color", Color(0.29, 0.15, 0.06, 0.55) if gold else Color(1, 0.93, 0.8, 0.5))
+	# Soft look: the project theme's flat buttons (PaperButton / PaperButtonGold).
+	for k in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
+		b.remove_theme_stylebox_override(k)
+	for k in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color", "font_disabled_color"]:
+		b.remove_theme_color_override(k)
+	b.theme_type_variation = &"PaperButtonGold" if gold else &"PaperButton"
+	b.add_theme_font_size_override("font_size", mini(font_size, 24))
 	b.add_theme_constant_override("outline_size", 0)
 
 

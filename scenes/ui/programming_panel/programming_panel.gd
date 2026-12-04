@@ -81,8 +81,8 @@ func _ready() -> void:
 	_explain_label.fit_content = true
 	_explain_label.scroll_active = false
 	_explain_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_explain_label.add_theme_font_size_override("normal_font_size", 14)
-	_explain_label.add_theme_font_size_override("bold_font_size", 14)
+	_explain_label.add_theme_font_size_override("normal_font_size", 16)
+	_explain_label.add_theme_font_size_override("bold_font_size", 16)
 	_explain_label.add_theme_color_override("default_color", Paper.INK)
 	_explain_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	info_row.add_child(_explain_label)
@@ -90,7 +90,7 @@ func _ready() -> void:
 	zoom_hint.text = "Zoom: Ctrl + wheel · Ctrl+0"
 	zoom_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	zoom_hint.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	zoom_hint.add_theme_font_size_override("font_size", 14)
+	zoom_hint.add_theme_font_size_override("font_size", 16)
 	zoom_hint.add_theme_color_override("font_color", Paper.INK_SOFT)
 	zoom_hint.add_theme_constant_override("outline_size", 0)
 	zoom_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -382,7 +382,7 @@ func open(for_staff: Staff) -> void:
 	_update_hint()
 	console.clear()
 	if staff.log_text == "":
-		_log("[color=#b9a58a]Editing %s's program. Press Run to save and execute.[/color]" % staff.staff_name)
+		_log("[color=#b9a58a]This is %s's program. Change it, then press Run.[/color]" % staff.staff_name)
 	else:
 		_out(staff.log_text)
 	_on_running_changed(staff.is_running())
@@ -550,8 +550,8 @@ func _build_variables_box() -> void:
 	_vars_label.bbcode_enabled = true
 	_vars_label.scroll_active = true
 	_vars_label.add_theme_font_override("normal_font", preload("res://scenes/ui/common/ui_art.gd").mono())
-	_vars_label.add_theme_font_size_override("normal_font_size", 14)
-	_vars_label.add_theme_font_size_override("bold_font_size", 14)
+	_vars_label.add_theme_font_size_override("normal_font_size", 16)
+	_vars_label.add_theme_font_size_override("bold_font_size", 16)
 	_vars_label.add_theme_color_override("default_color", Color(0.92, 0.9, 0.85))
 	_vars_label.tooltip_text = "Variables: what each box holds right now. Press Step to watch them change line by line."
 	box.add_child(_vars_label)
@@ -880,7 +880,7 @@ func _fill_snippet_bar() -> void:
 		c.queue_free()
 	var l := Label.new()
 	l.text = "Insert:"
-	l.add_theme_font_size_override("font_size", 15)
+	l.add_theme_font_size_override("font_size", 16)
 	l.add_theme_color_override("font_color", Paper.INK_SOFT)
 	l.add_theme_constant_override("outline_size", 0)
 	_snippet_bar.add_child(l)
@@ -889,7 +889,7 @@ func _fill_snippet_bar() -> void:
 		b.text = sn[0]
 		b.tooltip_text = sn[2]
 		b.focus_mode = Control.FOCUS_NONE
-		b.add_theme_font_size_override("font_size", 15)
+		b.add_theme_font_size_override("font_size", 16)
 		b.add_theme_constant_override("outline_size", 0)
 		b.set_meta("paper_skip", true)
 		for st_name in ["normal", "hover", "pressed", "focus"]:
@@ -1204,7 +1204,7 @@ func _build_library_drawer() -> void:
 	help.text = "Functions saved in your Library (L). Ticked slots can be called from this program. Insert adds a call where your cursor is."
 	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	help.custom_minimum_size.x = 420
-	help.add_theme_font_size_override("font_size", 15)
+	help.add_theme_font_size_override("font_size", 16)
 	help.add_theme_color_override("font_color", Color(0.9, 0.82, 0.66))
 	help.add_theme_constant_override("outline_size", 0)
 	box.add_child(help)
@@ -1239,14 +1239,14 @@ func _fill_library() -> void:
 		var use := CheckBox.new()
 		use.text = "Use"
 		use.button_pressed = slot.enabled
-		use.add_theme_font_size_override("font_size", 15)
+		use.add_theme_font_size_override("font_size", 16)
 		use.toggled.connect(func(on): slot.enabled = on)
 		head.add_child(use)
 		var copy := Button.new()
 		copy.text = "Copy code"
 		copy.tooltip_text = "Paste this whole slot into the program (your copy can be changed without touching the Library)."
 		copy.custom_minimum_size = Vector2(0, 34)
-		copy.add_theme_font_size_override("font_size", 14)
+		copy.add_theme_font_size_override("font_size", 16)
 		copy.pressed.connect(_copy_slot_code.bind(i, use))
 		head.add_child(copy)
 		_lib_list.add_child(head)
@@ -1255,7 +1255,7 @@ func _fill_library() -> void:
 		if not interp.error.is_empty():
 			var err := Label.new()
 			err.text = "  Has an error (line %d). Fix it in the Library (L)." % int(interp.error.get("line", 0))
-			err.add_theme_font_size_override("font_size", 14)
+			err.add_theme_font_size_override("font_size", 16)
 			err.add_theme_color_override("font_color", Color(1, 0.55, 0.45))
 			_lib_list.add_child(err)
 			continue
@@ -1270,7 +1270,7 @@ func _fill_library() -> void:
 				args.append(prm.name)
 			sig.text = "  %s %s(%s)" % [fn.ret, fname, ", ".join(params)]
 			sig.add_theme_font_override("font", mono)
-			sig.add_theme_font_size_override("font_size", 14)
+			sig.add_theme_font_size_override("font_size", 16)
 			sig.add_theme_color_override("font_color", Color(0.92, 0.9, 0.85))
 			sig.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			sig.clip_text = true
@@ -1281,7 +1281,7 @@ func _fill_library() -> void:
 			var ins := Button.new()
 			ins.text = "Insert"
 			ins.custom_minimum_size = Vector2(80, 34)
-			ins.add_theme_font_size_override("font_size", 14)
+			ins.add_theme_font_size_override("font_size", 16)
 			ins.pressed.connect(_insert_call.bind(call, i, use))
 			row.add_child(ins)
 			_lib_list.add_child(row)
@@ -1291,7 +1291,7 @@ func _fill_library() -> void:
 		var none := Label.new()
 		none.text = "Your Library is empty. Press L (outside this window) to write functions you can reuse."
 		none.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		none.add_theme_font_size_override("font_size", 15)
+		none.add_theme_font_size_override("font_size", 16)
 		_lib_list.add_child(none)
 
 
@@ -1585,8 +1585,8 @@ func _update_fn_bar() -> void:
 		_fn_bar.bbcode_enabled = true
 		_fn_bar.fit_content = true
 		_fn_bar.scroll_active = false
-		_fn_bar.add_theme_font_size_override("normal_font_size", 15)
-		_fn_bar.add_theme_font_size_override("bold_font_size", 15)
+		_fn_bar.add_theme_font_size_override("normal_font_size", 16)
+		_fn_bar.add_theme_font_size_override("bold_font_size", 16)
 		_fn_bar.add_theme_color_override("default_color", Paper.INK)
 		_fn_bar.add_theme_constant_override("outline_size", 0)
 		_fn_bar.meta_underlined = true
@@ -1642,7 +1642,7 @@ func _show_fn_card(id: String) -> void:
 	var ex := Label.new()
 	ex.text = e.example
 	ex.add_theme_font_override("font", preload("res://scenes/ui/common/ui_art.gd").mono())
-	ex.add_theme_font_size_override("font_size", 14)
+	ex.add_theme_font_size_override("font_size", 16)
 	ex.add_theme_color_override("font_color", Color(0.75, 0.9, 1.0))
 	var exbox := PanelContainer.new()
 	var eb := StyleBoxFlat.new()
@@ -1691,10 +1691,8 @@ func _update_face() -> void:
 	if _face_box == null:
 		_face_box = PanelContainer.new()
 		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(0.96, 0.9, 0.78)
-		sb.border_color = Paper.INK
-		sb.set_border_width_all(3)
-		sb.set_corner_radius_all(8)
+		sb.bg_color = Color("45352b")
+		sb.set_corner_radius_all(12)
 		for side in ["left", "right", "top", "bottom"]:
 			sb.set("content_margin_" + side, 2)
 		_face_box.add_theme_stylebox_override("panel", sb)
@@ -1704,7 +1702,7 @@ func _update_face() -> void:
 		_face.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		_face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		_face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		_face.custom_minimum_size = Vector2(32, 48)
+		_face.custom_minimum_size = Vector2(60, 60)   # bigger bust (head and shoulders)
 		_face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_face_box.add_child(_face)
 		title.add_sibling(_face_box)
@@ -1718,7 +1716,9 @@ func _update_face() -> void:
 	var fh: float = tex.get_height() / 4.0 if tex.resource_path.ends_with("_sheet.png") else tex.get_height()
 	var at := AtlasTexture.new()
 	at.atlas = tex
-	at.region = Rect2(0, 0, fw, fh)
+	# Bust: from the top of the head down 14 art px (head + shoulders).
+	var top := float(PixelArt.blank_rows_top(tex, int(fh)))
+	at.region = Rect2(0, top, fw, minf(14.0, fh - top))
 	_face.texture = at
 	_face_box.tooltip_text = staff.staff_name
 	_face_box.show()
